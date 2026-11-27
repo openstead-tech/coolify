@@ -1,0 +1,23 @@
+name: openstead-managed-ui
+
+services:
+  frontend:
+    build:
+      context: ../..
+      dockerfile: docker/openstead/Dockerfile
+    entrypoint: ["php", "artisan", "serve", "--host=0.0.0.0", "--port=8080"]
+    init: true
+    environment:
+      APP_NAME: Openstead
+      APP_KEY: ${APP_KEY:?Set a Laravel APP_KEY for this local preview}
+      APP_ENV: production
+      APP_DEBUG: "false"
+      APP_URL: http://localhost:18001
+      OPENSTEAD_MANAGED: "true"
+      OPENSTEAD_ORIGIN: http://localhost:18001
+      OPENSTEAD_API_URL: ${OPENSTEAD_API_URL:?Set the local Django URL reachable from Docker}
+      SESSION_DRIVER: file
+      CACHE_DRIVER: file
+      APP_MAINTENANCE_DRIVER: file
+    ports:
+      - "127.0.0.1:18001:8080"

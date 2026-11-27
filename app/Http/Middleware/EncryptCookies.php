@@ -22,6 +22,7 @@ class EncryptCookies extends Middleware
      */
     public function isDisabled($name)
     {
-        return parent::isDisabled($name) || preg_match('/^coolify_\d+_[a-z_]+_view$/', $name) === 1;
+        return (config('openstead.managed') && in_array($name, \App\Openstead\Api::COOKIES, true))
+            || parent::isDisabled($name) || preg_match('/^coolify_\d+_[a-z_]+_view$/', $name) === 1;
     }
 }

@@ -59,6 +59,7 @@ class Kernel extends HttpKernel
     protected $middleware = [
         // Outermost so Server-Timing includes the full middleware + app cost.
         AddServerTimingHeaders::class,
+        \App\Openstead\ManagedRoutes::class,
         TrustProxies::class,
         HandleCors::class,
         ThrottleFailedApiRequests::class,
