@@ -7,9 +7,9 @@
                 :tokens="$available_tokens" />
             <p class="text-[11px] text-neutral-500 dark:text-fg-faint">
                 New to Vultr?
-                <a href="https://coolify.io/vultr" target="_blank"
+                <a href="https://www.vultr.com/register/" target="_blank"
                     class="font-medium text-coollabs hover:underline dark:text-brand-light">Create an account</a>
-                through Coolify's affiliate link.
+                to connect a server to Openstead.
             </p>
         </div>
     @elseif ($current_step === 2)

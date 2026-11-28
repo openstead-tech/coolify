@@ -7,9 +7,9 @@
                 routeType="digital-ocean" :tokens="$available_tokens" />
             <p class="text-[11px] text-neutral-500 dark:text-fg-faint">
                 New to DigitalOcean?
-                <a href="https://coolify.io/digitalocean" target="_blank"
+                <a href="https://cloud.digitalocean.com/registrations/new" target="_blank"
                     class="font-medium text-coollabs hover:underline dark:text-brand-light">Create an account</a>
-                through Coolify's referral link.
+                to connect a server to Openstead.
             </p>
         </div>
     @elseif ($current_step === 2)
