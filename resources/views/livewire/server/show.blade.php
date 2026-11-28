@@ -1,7 +1,7 @@
 <div x-data
     x-init="@if ($server->hetzner_server_id && $server->cloudProviderToken && !$hetznerServerStatus) $wire.checkHetznerServerStatus(); @endif @if ($server->vultr_instance_id && $server->cloudProviderToken) $wire.checkVultrInstanceStatus(); @endif @if ($server->digitalocean_droplet_id && $server->cloudProviderToken && !$digitalOceanDropletStatus) $wire.checkDigitalOceanDropletStatus(); @endif @if ($server->hostinger_virtual_machine_id && $server->cloudProviderToken && !$hostingerVirtualMachineStatus) $wire.checkHostingerVirtualMachineStatus(); @endif">
     <x-slot:title>
-        {{ data_get_str($server, 'name')->limit(24) }} | Server | Openstead
+        {{ data_get_str($server, 'name')->limit(24) }} | Server | Coolify
     </x-slot>
 
     <livewire:server.navbar :server="$server" />
@@ -13,7 +13,7 @@
             {{-- Outside the layout switch, so that the localhost server shows it too. --}}
             @if (filled($server->settings->ssh_host_key_pending))
                 <x-callout type="danger" title="The SSH host key of this server changed" class="mb-4">
-                    The server sent a host key that does not match the key that Openstead trusts. Check it on the
+                    The server sent a host key that does not match the key that Coolify trusts. Check it on the
                     <a href="{{ route('server.security', ['server_uuid' => $server->uuid]).'#server-host-key-section' }}" {{ wireNavigate() }}
                         class="underline">Security</a> page.
                 </x-callout>
@@ -83,7 +83,7 @@
                         targets="name,description,ip,user,port,connectionTimeout,serverTimezone,wildcardDomain,publicIpv4,publicIpv6" />
 
                     <x-application.settings-section id="server-connection-section" title="Connection"
-                        helper="Configure how Openstead identifies, reaches, and validates this server.">
+                        helper="Configure how Coolify identifies, reaches, and validates this server.">
                         <x-slot:badges>
                             @if ($server->isTransferredAway())
                                 <x-status-badge label="Transferred away" type="warning" />
@@ -167,7 +167,7 @@
                             @endif
                             @if ($server->isTransferredAway() && ! $server->isLocalhost())
                                 @php
-                                    $transferTarget = data_get($server->server_metadata, 'transfer.target_instance_url') ?: 'another instance';
+                                    $transferTarget = data_get($server->server_metadata, 'transfer.target_instance_url') ?: 'another Coolify instance';
                                     $transferredAt = data_get($server->server_metadata, 'transfer.transferred_at');
                                     $transferredAt = $transferredAt ? \Illuminate\Support\Carbon::parse($transferredAt)->toDayDateTimeString().' UTC' : 'the transfer';
                                 @endphp
@@ -198,7 +198,7 @@
                         @if ($server->isTransferredAway())
                             <x-callout type="danger" title="Transferred to another instance" class="mb-4">
                                 This server was transferred to
-                                <strong>{{ data_get($server->server_metadata, 'transfer.target_instance_url') ?: 'another instance' }}</strong>,
+                                <strong>{{ data_get($server->server_metadata, 'transfer.target_instance_url') ?: 'another Coolify instance' }}</strong>,
                                 which manages it now. Use that instance. To undo the transfer, use
                                 <a href="{{ route('server.transfer', ['server_uuid' => $server->uuid]) }}" {{ wireNavigate() }}
                                     class="underline">Transfer back</a>. Keep this archive until you are sure: it is the copy
@@ -265,11 +265,11 @@
                             <div class="mt-4 grid gap-4 lg:grid-cols-3">
                                 <x-forms.input canGate="update" :canResource="$server" id="publicIpv4"
                                     label="Public IPv4" placeholder="203.0.113.10"
-                                    helper="Set this when Openstead connects to the server over a private network. DNS checks and DNS records use this address instead of the IP address above."
+                                    helper="Set this when Coolify connects to the server over a private network. DNS checks and DNS records use this address instead of the IP address above."
                                     :disabled="$isValidating" />
                                 <x-forms.input canGate="update" :canResource="$server" id="publicIpv6"
                                     label="Public IPv6" placeholder="2001:db8::10"
-                                    helper="Set this when Openstead connects to the server over a private network. DNS checks and DNS records use this address instead of the IP address above."
+                                    helper="Set this when Coolify connects to the server over a private network. DNS checks and DNS records use this address instead of the IP address above."
                                     :disabled="$isValidating" />
                             </div>
                         @endif
@@ -336,7 +336,7 @@
                                 </p>
                                 <p class="mt-1 text-xs leading-5 text-neutral-500 dark:text-fg-dim">
                                     @if ($server->isTransferredAway())
-                                        This server was migrated away from this instance and cannot be managed here.
+                                        This server was migrated away from this Coolify instance and cannot be managed here.
                                     @elseif ($server->isFunctional())
                                         The server is reachable, validated, and ready to host resources.
                                     @else

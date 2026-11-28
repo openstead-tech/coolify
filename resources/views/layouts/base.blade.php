@@ -404,16 +404,12 @@
         }
     @endphp
     <title>{{ $name }}{{ $title ?? 'Coolify' }}</title>
-    @if (request()->routeIs('onboarding', 'server.index', 'server.create', 'server.create.*', 'server.show'))
-        <link rel="icon" href="{{ asset('openstead-mark.svg') }}" type="image/svg+xml" />
+    @env('local')
+        <link rel="icon" href="{{ asset('coolify-logo-dev-transparent.png') }}" type="image/png" />
     @else
-        @env('local')
-            <link rel="icon" href="{{ asset('coolify-logo-dev-transparent.png') }}" type="image/png" />
-        @else
-            <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="32x32" />
-            <link rel="icon" href="{{ asset('coolify-logo.svg') }}" type="image/svg+xml" />
-        @endenv
-    @endif
+        <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="32x32" />
+        <link rel="icon" href="{{ asset('coolify-logo.svg') }}" type="image/svg+xml" />
+    @endenv
     <link rel="apple-touch-icon" href="{{ asset('apple-touch-icon.png') }}" />
     <link rel="manifest" href="{{ asset('site.webmanifest') }}" />
     <meta name="apple-mobile-web-app-title" content="Coolify" />
