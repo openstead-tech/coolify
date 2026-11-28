@@ -46,6 +46,10 @@ function install(root) {
     const error = root.querySelector("[data-openstead-managed-error]");
     const retry = root.querySelector("[data-openstead-managed-retry]");
     const finished = root.querySelector("[data-openstead-managed-finished]");
+    const configurationStep = root.querySelector("[data-openstead-configuration]");
+    const review = root.querySelector("[data-openstead-review]");
+    const reviewButton = root.querySelector("[data-openstead-review-next]");
+    const reviewField = name => review.querySelector(`[data-review-${name}]`);
     const field = name => create.elements.namedItem(name);
     const draft = field("intent")[0];
     const deploy = field("intent")[1];
@@ -53,6 +57,7 @@ function install(root) {
     let loading = false;
     let requestedWorkspace;
     let lastSuggestedName = "";
+    let priceCheck = 0;
     const requestKeys = new Map();
     const githubRoot = root.querySelector("[data-github-picker]");
     const github = githubRoot && githubPicker(githubRoot, { request, post, kind, onChange: preferences });
@@ -85,8 +90,8 @@ function install(root) {
                 .replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 63);
             field("name").value = lastSuggestedName;
         }
-        draft.disabled = loading || (!newProject && !environments.length) || (source === "github" && !github.source);
-        deploy.disabled = draft.disabled;
+        reviewButton.disabled = loading || (!newProject && !environments.length) || (source === "github" && !github.source);
+        draft.disabled = deploy.disabled = reviewButton.disabled;
     }
 
     async function overviewFor(workspace = "") {
@@ -145,6 +150,7 @@ function install(root) {
         try {
             await callback();
         } catch (failure) {
+            if (!review.hidden) edit();
             error.textContent = failure.message;
             error.hidden = false;
             error.focus();
@@ -165,6 +171,65 @@ function install(root) {
             await overviewFor(returnWorkspace);
         });
     });
+    function edit() {
+        review.hidden = true;
+        configurationStep.hidden = false;
+        reviewButton.focus();
+    }
+
+    async function reviewPrice(workspace) {
+        if (overview.catalog.billingModel !== "hobby_pro") {
+            const { plans, databasePlans, defaults } = overview.catalog;
+            const planId = { postgres: "postgres-starter-2026-10", mysql: "mysql-free" }[kind] ?? defaults.plan;
+            const plan = [...(plans ?? []), ...(databasePlans ?? [])].find(item => item.id === planId);
+            const amount = kind === "static" ? 0 : plan?.usd;
+            return typeof amount === "number"
+                ? `Estimated base cost: ${new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(amount)}/month. Additional usage may affect your bill.`
+                : "A cost estimate is unavailable for this resource.";
+        }
+
+        const data = await request(`/api/v1/workspaces/${encodeURIComponent(workspace)}/billing`);
+        const plan = data.plans?.find(item => item.id === data.plan);
+        if (!plan) return "Check your workspace subscription for pricing.";
+        const amount = plan.monthlyPrice == null ? "" : ` · ${new Intl.NumberFormat("en-US", {
+            style: "currency", currency: plan.currency,
+        }).format(Number(plan.monthlyPrice))}/month`;
+        return `Workspace plan: ${plan.name}${amount}. Deployment is subject to its included limits.`;
+    }
+
+    function showReview() {
+        if (reviewButton.disabled || !create.reportValidity()) return;
+        const name = field("name").value.trim();
+        const project = field("project").value === "new"
+            ? field("projectName").value.trim() || name
+            : field("project").selectedOptions[0].textContent;
+        reviewField("service").textContent = name;
+        reviewField("project").textContent = project;
+        if (hasSource) {
+            const method = field("sourceType").value;
+            const source = method === "github" ? github.source : method === "image" ? null
+                : { repository: field("repository").value, branch: field("branch").value || "main" };
+            reviewField("source-row").hidden = false;
+            reviewField("source").textContent = source ? `${source.repository} · ${source.branch}` : field("image").value;
+        }
+        configurationStep.hidden = true;
+        review.hidden = false;
+        review.querySelector("h2").focus();
+        const price = reviewField("price");
+        price.textContent = "Loading pricing…";
+        const check = ++priceCheck;
+        void reviewPrice(overview.selected).then(value => {
+            if (check === priceCheck) price.textContent = value;
+        }, error => {
+            if (check !== priceCheck) return;
+            price.textContent = error.status === 403
+                ? "Ask a workspace admin for the current plan and price."
+                : "Pricing is unavailable. Check your workspace subscription before deploying.";
+        });
+    }
+
+    reviewButton.addEventListener("click", showReview);
+    root.querySelector("[data-openstead-review-back]").addEventListener("click", edit);
     retry.addEventListener("click", () => { void run(() => overviewFor(requestedWorkspace)); });
     field("workspace").addEventListener("change", () => {
         void run(() => overviewFor(field("workspace").value));
@@ -172,6 +237,10 @@ function install(root) {
     for (const name of ["project", "sourceType"]) field(name)?.addEventListener("change", preferences);
     create.addEventListener("submit", event => {
         event.preventDefault();
+        if (review.hidden) {
+            showReview();
+            return;
+        }
         const form = Object.fromEntries(new FormData(create));
         const launch = event.submitter?.value === "deploy" && !deploy.hidden;
         if (form.sourceType === "github" && !github.source) return;

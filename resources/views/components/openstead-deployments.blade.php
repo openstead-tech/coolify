@@ -27,7 +27,9 @@
         @if ($kind)
             <a class="button" href="{{ $deployments }}">Deployment types</a>
         @else
-            <a class="button" href="{{ route('onboarding', ['step' => 'select-server-type']) }}">Infrastructure options</a>
+            @can('create', App\Models\Server::class)
+                <a class="button" href="{{ route('server.create') }}">Connect your own server</a>
+            @endcan
         @endif
     </nav>
     @if (!$kind)
@@ -68,77 +70,116 @@
                     <button class="button button-highlighted" type="submit">Sign in to Openstead</button>
                 </form>
                 <form data-openstead-managed-create class="mt-4 space-y-4" hidden>
-                    @if (in_array($kind, ['web', 'static', 'private', 'worker', 'cron'], true))
-                        <fieldset class="space-y-2">
-                            <legend class="mb-2 font-semibold">Deployment source</legend>
-                            <label class="block">
-                                Source type
-                                <select class="input w-full" name="sourceType">
-                                    <option value="github">Import from GitHub</option>
-                                    <option value="repository">Public Git URL</option>
-                                    @if ($kind !== 'static')
-                                        <option value="image">Container image</option>
-                                    @endif
-                                </select>
-                            </label>
-                            <div data-github-picker class="space-y-2">
-                                <p data-github-status role="status" class="text-sm text-neutral-500 dark:text-fg-dim"></p>
-                                <button type="button" class="button" data-github-connect hidden>Connect GitHub</button>
-                                <div data-github-repositories class="space-y-2" hidden>
-                                    <label class="block">GitHub account<select class="input w-full" data-github-account></select></label>
-                                    <label class="block">Repository<select class="input w-full" data-github-repository></select></label>
-                                    <div class="flex items-center gap-2" data-github-pagination hidden>
-                                        <button type="button" class="button" data-github-previous>Previous repositories</button>
-                                        <button type="button" class="button" data-github-next>More repositories</button>
+                    <div data-openstead-configuration class="space-y-4">
+                        @if (in_array($kind, ['web', 'static', 'private', 'worker', 'cron'], true))
+                            <fieldset class="space-y-2">
+                                <legend class="mb-2 font-semibold">Deployment source</legend>
+                                <label class="block">
+                                    Source type
+                                    <select class="input w-full" name="sourceType">
+                                        <option value="github">Import from GitHub</option>
+                                        <option value="repository">Public Git URL</option>
+                                        @if ($kind !== 'static')
+                                            <option value="image">Container image</option>
+                                        @endif
+                                    </select>
+                                </label>
+                                <div data-github-picker class="space-y-2">
+                                    <p data-github-status role="status" class="text-sm text-neutral-500 dark:text-fg-dim"></p>
+                                    <button type="button" class="button" data-github-connect hidden>Connect GitHub</button>
+                                    <div data-github-repositories class="space-y-2" hidden>
+                                        <label class="block">GitHub account<select class="input w-full" data-github-account></select></label>
+                                        <label class="block">Repository<select class="input w-full" data-github-repository></select></label>
+                                        <div class="flex items-center gap-2" data-github-pagination hidden>
+                                            <button type="button" class="button" data-github-previous>Previous repositories</button>
+                                            <button type="button" class="button" data-github-next>More repositories</button>
+                                        </div>
+                                        <label class="block">GitHub branch<select class="input w-full" data-github-branch></select></label>
+                                        <button type="button" class="button" data-github-more-branches hidden>More branches</button>
                                     </div>
-                                    <label class="block">GitHub branch<select class="input w-full" data-github-branch></select></label>
-                                    <button type="button" class="button" data-github-more-branches hidden>More branches</button>
                                 </div>
-                            </div>
-                            <label class="block" data-repository hidden>Repository URL<input class="input w-full" name="repository" type="url"></label>
-                            <label class="block" data-repository hidden>Branch<input class="input w-full" name="branch" value="main"></label>
-                            <label class="block" data-image hidden>Container image<input class="input w-full" name="image" placeholder="nginx:alpine"></label>
-                        </fieldset>
-                    @endif
-                    <fieldset class="space-y-3 border-t border-neutral-200 pt-3 dark:border-white/[0.08]">
-                        <legend class="font-semibold">Deployment details</legend>
-                        <label class="block">
-                            Service name
-                            <input class="input w-full" name="name" pattern="[a-z0-9][a-z0-9\-]*" maxlength="63"
-                                title="Use lowercase letters, numbers, and hyphens." required>
-                        </label>
-                        @if ($kind === 'cron')
-                            <label class="block">Schedule (cron)<input class="input w-full" name="schedule" value="0 * * * *" required></label>
+                                <label class="block" data-repository hidden>Repository URL<input class="input w-full" name="repository" type="url"></label>
+                                <label class="block" data-repository hidden>Branch<input class="input w-full" name="branch" value="main"></label>
+                                <label class="block" data-image hidden>Container image<input class="input w-full" name="image" placeholder="nginx:alpine"></label>
+                            </fieldset>
                         @endif
-                    </fieldset>
-                    @if (in_array($kind, ['web', 'private', 'static'], true))
-                        <details>
-                            <summary class="cursor-pointer font-semibold">Build and runtime settings</summary>
-                            @if ($kind === 'static')
-                                <label class="mt-2 block">Publish directory<input class="input w-full" name="publishDirectory" placeholder="dist"></label>
-                            @else
-                                <label class="mt-2 block">Application port<input class="input w-full" name="port" type="number" min="1" max="65535" placeholder="8000"></label>
-                            @endif
-                        </details>
-                    @endif
-                    <fieldset class="space-y-3 border-t border-neutral-200 pt-3 dark:border-white/[0.08]">
-                        <legend class="mb-2 font-semibold">Project settings</legend>
-                        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                            <label class="block">Workspace<select class="input w-full" name="workspace" required></select></label>
-                            <label class="block">Project<select class="input w-full" name="project" required></select></label>
-                            <label class="block" data-new-project hidden>
-                                New project name
-                                <input class="input w-full" name="projectName" maxlength="80"
-                                    placeholder="Defaults to the service name">
+                        <fieldset class="space-y-3 border-t border-neutral-200 pt-3 dark:border-white/[0.08]">
+                            <legend class="font-semibold">Deployment details</legend>
+                            <label class="block">
+                                Service name
+                                <input class="input w-full" name="name" pattern="[a-z0-9][a-z0-9\-]*" maxlength="63"
+                                    title="Use lowercase letters, numbers, and hyphens." required>
                             </label>
-                            <label class="block" data-environment>Environment<select class="input w-full" name="environment"></select></label>
-                            <label class="block">Location<select class="input w-full" name="region" required></select></label>
-                        </div>
-                    </fieldset>
-                    <div class="flex flex-wrap gap-2">
-                        <button class="button" type="submit" name="intent" value="save">Save draft</button>
-                        <button class="button button-highlighted" type="submit" name="intent" value="deploy" hidden>Deploy</button>
+                            @if ($kind === 'cron')
+                                <label class="block">Schedule (cron)<input class="input w-full" name="schedule" value="0 * * * *" required></label>
+                            @endif
+                        </fieldset>
+                        @if (in_array($kind, ['web', 'private', 'static'], true))
+                            <details>
+                                <summary class="cursor-pointer font-semibold">Build and runtime settings</summary>
+                                @if ($kind === 'static')
+                                    <label class="mt-2 block">Publish directory<input class="input w-full" name="publishDirectory" placeholder="dist"></label>
+                                @else
+                                    <label class="mt-2 block">Application port<input class="input w-full" name="port" type="number" min="1" max="65535" placeholder="8000"></label>
+                                @endif
+                            </details>
+                        @endif
+                        <fieldset class="space-y-3 border-t border-neutral-200 pt-3 dark:border-white/[0.08]">
+                            <legend class="mb-2 font-semibold">Project settings</legend>
+                            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                <label class="block">Workspace<select class="input w-full" name="workspace" required></select></label>
+                                <label class="block">Project<select class="input w-full" name="project" required></select></label>
+                                <label class="block" data-new-project hidden>
+                                    New project name
+                                    <input class="input w-full" name="projectName" maxlength="80"
+                                        placeholder="Defaults to the service name">
+                                </label>
+                                <label class="block" data-environment>Environment<select class="input w-full" name="environment"></select></label>
+                            </div>
+                        </fieldset>
+                        <button class="button button-highlighted" type="button" data-openstead-review-next>Review deployment</button>
                     </div>
+
+                    <section data-openstead-review aria-labelledby="openstead-review-heading" class="space-y-4" hidden>
+                        <h2 id="openstead-review-heading" tabindex="-1" class="text-base font-semibold">Review deployment</h2>
+                        <dl class="grid grid-cols-1 gap-3 rounded-lg border border-neutral-200 p-3 sm:grid-cols-2 dark:border-white/[0.08]">
+                            <div><dt class="text-sm text-neutral-500">Service</dt><dd data-review-service></dd></div>
+                            <div><dt class="text-sm text-neutral-500">Destination</dt><dd>Openstead Managed</dd></div>
+                            <div data-review-source-row hidden><dt class="text-sm text-neutral-500">Source</dt><dd class="break-all" data-review-source></dd></div>
+                            <div><dt class="text-sm text-neutral-500">Project</dt><dd data-review-project></dd></div>
+                            <div class="sm:col-span-2"><dt class="text-sm text-neutral-500">Pricing</dt><dd data-review-price role="status"></dd></div>
+                        </dl>
+                        <label class="block">Region<select class="input w-full" name="region" required></select></label>
+                        @can('createAnyResource')
+                            <details>
+                                <summary class="cursor-pointer text-sm font-semibold">Deploy to a server you own</summary>
+                                <p class="mt-2 text-sm text-neutral-500 dark:text-fg-dim">Choose a project and environment to open resource setup and select a connected server.</p>
+                                @php($serverProjects = App\Models\Project::ownedByCurrentTeam()->with('environments')->get())
+                                <div class="mt-2 flex flex-wrap gap-2">
+                                    @foreach ($serverProjects as $project)
+                                        @foreach ($project->environments as $environment)
+                                            @can('createAnyResource', [$environment])
+                                            <a class="button" href="{{ route('project.resource.create', ['project_uuid' => $project->uuid, 'environment_uuid' => $environment->uuid]) }}">
+                                                {{ $project->name }} / {{ $environment->name }}
+                                            </a>
+                                            @endcan
+                                        @endforeach
+                                    @endforeach
+                                    @can('create', App\Models\Server::class)
+                                        <a class="button" href="{{ route('server.create') }}">Connect a server</a>
+                                    @endcan
+                                    @if ($serverProjects->isEmpty())
+                                        <a class="button" href="{{ route('project.index') }}">Go to projects</a>
+                                    @endif
+                                </div>
+                            </details>
+                        @endcan
+                        <div class="flex flex-wrap gap-2">
+                            <button class="button" type="button" data-openstead-review-back>Edit settings</button>
+                            <button class="button" type="submit" name="intent" value="save">Save draft</button>
+                            <button class="button button-highlighted" type="submit" name="intent" value="deploy" hidden>Deploy</button>
+                        </div>
+                    </section>
                 </form>
                 <p data-openstead-managed-error role="alert" tabindex="-1" class="mt-3 text-sm text-error" hidden></p>
                 <a data-openstead-managed-finished class="button mt-3" href="{{ $deployments }}" hidden>Create another resource</a>

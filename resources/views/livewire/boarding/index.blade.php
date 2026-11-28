@@ -10,162 +10,25 @@
             @if ($currentState === 'openstead-deploy')
                 <x-openstead-deployments />
             @elseif (in_array($currentState, ['welcome', 'explanation', 'select-server-type'], true))
-                <x-boarding-step title="Choose where to deploy">
-                    <x-slot:question>
-                        Start with Openstead Managed or connect infrastructure you already control.
-                    </x-slot:question>
-                    <x-slot:actions>
-                        <div class="w-full space-y-6">
-                            <section aria-label="Deployment infrastructure">
-                                <div class="grid w-full grid-cols-1 gap-4 lg:grid-cols-2">
-                                    <x-openstead-managed-placement />
-                                    <button
-                                        class="group relative cursor-pointer min-h-36 rounded-[10px] border border-neutral-200 bg-white p-4 text-left shadow-sm transition-all hover:-translate-y-px hover:border-neutral-300 hover:shadow-md dark:border-white/[0.08] dark:bg-white/[0.05] dark:hover:border-white/[0.14]"
-                                        wire:target="setServerType('remote')" wire:click="setServerType('remote')">
-                                        <div class="flex flex-col gap-4 text-left">
-                                            <svg class="size-10" xmlns="http://www.w3.org/2000/svg" fill="none"
-                                                viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-                                                <path stroke-linecap="round" stroke-linejoin="round"
-                                                    d="M2.25 15a4.5 4.5 0 004.5 4.5H18a3.75 3.75 0 001.332-7.257 3 3 0 00-3.758-3.848 5.25 5.25 0 00-10.233 2.33A4.502 4.502 0 002.25 15z" />
-                                            </svg>
-                                            <div>
-                                                <h3 class="mb-1 text-[14px] font-semibold">Connect your own server</h3>
-                                                <p class="text-sm dark:text-neutral-400">
-                                                    Use SSH to connect a server by IP address or domain.
-                                                </p>
-                                            </div>
-                                        </div>
-                                    </button>
-                                </div>
-                            </section>
-
-                            @can('viewAny', App\Models\CloudProviderToken::class)
-                                <details>
-                                    <summary class="cursor-pointer text-sm font-semibold">Provision a server with a cloud provider</summary>
-                                    <p class="my-3 text-sm text-neutral-500 dark:text-neutral-400">Use your own provider account to create a server.</p>
-                                    <div class="grid w-full grid-cols-1 gap-4 lg:grid-cols-2">
-                                    <x-modal-input title="Connect a Hetzner Server" isFullWidth>
-                                        <x-slot:content>
-                                            <div
-                                                class="group relative cursor-pointer flex h-full min-h-36 flex-col rounded-[10px] border border-neutral-200 bg-white p-4 text-left shadow-sm transition-all hover:-translate-y-px hover:border-neutral-300 hover:shadow-md dark:border-white/[0.08] dark:bg-white/[0.05] dark:hover:border-white/[0.14]">
-                                                <div class="flex h-full flex-col gap-4 text-left">
-                                                    <img src="{{ asset('svgs/hetzner.svg') }}" alt="Hetzner"
-                                                        class="size-10 shrink-0">
-                                                    <div class="min-h-0 flex-1">
-                                                        <h3 class="mb-1 text-[14px] font-semibold">Hetzner Cloud</h3>
-                                                        <p class="text-sm dark:text-neutral-400">
-                                                            Deploy servers directly from your Hetzner Cloud account.
-                                                        </p>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </x-slot:content>
-                                        <livewire:server.new.by-hetzner :limit_reached="false" :from_onboarding="true" />
-                                    </x-modal-input>
-                                    <x-modal-input title="Connect a Vultr Server" isFullWidth>
-                                        <x-slot:content>
-                                            <div
-                                                class="group relative cursor-pointer flex h-full min-h-36 flex-col rounded-[10px] border border-neutral-200 bg-white p-4 text-left shadow-sm transition-all hover:-translate-y-px hover:border-neutral-300 hover:shadow-md dark:border-white/[0.08] dark:bg-white/[0.05] dark:hover:border-white/[0.14]">
-                                                <div class="flex h-full flex-col gap-4 text-left">
-                                                    <img src="https://www.vultr.com/media/logo_ondark.svg" alt="Vultr"
-                                                        class="h-10 w-28 shrink-0 object-contain object-left">
-                                                    <div class="min-h-0 flex-1">
-                                                        <h3 class="mb-1 text-[14px] font-semibold">Vultr Cloud</h3>
-                                                        <p class="text-sm dark:text-neutral-400">
-                                                            Deploy servers directly from your Vultr account.
-                                                        </p>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </x-slot:content>
-                                        <livewire:server.new.by-vultr :limit_reached="false" :from_onboarding="true" />
-                                    </x-modal-input>
-                                    <x-modal-input title="Connect a DigitalOcean Server" isFullWidth>
-                                        <x-slot:content>
-                                            <div
-                                                class="group relative cursor-pointer flex h-full min-h-36 flex-col rounded-[10px] border border-neutral-200 bg-white p-4 text-left shadow-sm transition-all hover:-translate-y-px hover:border-neutral-300 hover:shadow-md dark:border-white/[0.08] dark:bg-white/[0.05] dark:hover:border-white/[0.14]">
-                                                <div class="flex h-full flex-col gap-4 text-left">
-                                                    <x-digital-ocean-icon class="size-10 shrink-0" />
-                                                    <div class="min-h-0 flex-1">
-                                                        <h3 class="mb-1 text-[14px] font-semibold">DigitalOcean</h3>
-                                                        <p class="text-sm dark:text-neutral-400">
-                                                            Deploy servers directly from your DigitalOcean account.
-                                                        </p>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </x-slot:content>
-                                        <livewire:server.new.by-digital-ocean :limit_reached="false" :from_onboarding="true" />
-                                    </x-modal-input>
-                                    <x-modal-input title="Connect a Hostinger Server" isFullWidth>
-                                        <x-slot:content>
-                                            <div
-                                                class="group relative cursor-pointer flex h-full min-h-36 flex-col rounded-[10px] border border-neutral-200 bg-white p-4 text-left shadow-sm transition-all hover:-translate-y-px hover:border-neutral-300 hover:shadow-md dark:border-white/[0.08] dark:bg-white/[0.025] dark:hover:border-white/[0.14]">
-                                                <div class="flex h-full flex-col gap-4 text-left">
-                                                    <x-hostinger-icon class="size-10 shrink-0 text-[#673de6]" />
-                                                    <div class="min-h-0 flex-1">
-                                                        <h3 class="mb-1 text-[14px] font-semibold">Hostinger</h3>
-                                                        <p class="text-sm dark:text-neutral-400">
-                                                            Deploy servers directly from your Hostinger account.
-                                                        </p>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </x-slot:content>
-                                        <livewire:server.new.by-hostinger :limit_reached="false" :from_onboarding="true" />
-                                    </x-modal-input>
-                                    </div>
-                                </details>
-                            @endcan
-                        </div>
-
-                        @if (!$serverReachable)
-                            <div class="mt-6 p-4 border border-error rounded-lg text-gray-800 dark:text-gray-200">
-                                <h2 class="text-lg font-bold mb-2">Server is not reachable</h2>
-                                <p class="mb-4">Please check the connection details below and correct them if they are
-                                    incorrect.</p>
-
-                                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-                                    <x-forms.input placeholder="Default is 22" label="Port" id="remoteServerPort"
-                                        wire:model="remoteServerPort" :value="$remoteServerPort" />
-                                    <div>
-                                        <x-forms.input placeholder="Default is root" label="User" id="remoteServerUser"
-                                            wire:model="remoteServerUser" :value="$remoteServerUser" />
-                                        <p class="text-xs mt-1">
-                                            Non-root user is experimental:
-                                            <a class="font-bold underline" target="_blank"
-                                                href="https://coolify.io/docs/knowledge-base/server/non-root-user">docs</a>
-                                        </p>
-                                    </div>
-                                </div>
-
-                                <div class="mb-4">
-                                    <p class="mb-2">If the connection details are correct, please ensure:</p>
-                                    <ul class="list-disc list-inside">
-                                        <li>The correct public key is in your <code
-                                                class="bg-red-200 dark:bg-red-900 px-1 rounded-sm">~/.ssh/authorized_keys</code>
-                                            file for the specified user</li>
-                                        <li>Or skip the boarding process and manually add a new private key to Coolify and
-                                            the server</li>
-                                    </ul>
-                                </div>
-
-                                <p class="mb-4">
-                                    For more help, check this <a target="_blank" class="underline font-semibold"
-                                        href="https://coolify.io/docs/knowledge-base/server/openssh">documentation</a>.
-                                </p>
-
-                                <x-forms.input readonly id="serverPublicKey" class="mb-4"
-                                    label="Current Public Key"></x-forms.input>
-
-                                <x-forms.button class="w-full justify-center" wire:click="saveAndValidateServer"
-                                    isHighlighted>
-                                    Check again
-                                </x-forms.button>
+                <div class="w-full max-w-3xl">
+                    <x-boarding-step title="Deploy your first project">
+                        <x-slot:question>Import a repository and deploy it on Openstead Managed.</x-slot:question>
+                        <x-slot:actions>
+                            <div class="flex flex-wrap gap-2">
+                                <a class="button button-highlighted"
+                                    href="{{ route('onboarding', ['step' => 'openstead-deploy', 'resource' => 'web']) }}">
+                                    <x-reicon name="sources" class="size-4" />
+                                    Import from GitHub
+                                </a>
+                                <a class="button" href="{{ route('onboarding', ['step' => 'openstead-deploy']) }}">Other deployment types</a>
                             </div>
-                        @endif
-                    </x-slot:actions>
-                </x-boarding-step>
+                            @can('create', App\Models\Server::class)
+                                <a class="self-start text-sm text-neutral-600 underline underline-offset-4 dark:text-fg-dim"
+                                    href="{{ route('server.create') }}">Connect your own server</a>
+                            @endcan
+                        </x-slot:actions>
+                    </x-boarding-step>
+                </div>
             @elseif ($currentState === 'private-key')
                 <x-boarding-progress :currentStep="2" />
                 <x-boarding-step title="SSH Authentication">
