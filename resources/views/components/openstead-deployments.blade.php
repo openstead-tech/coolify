@@ -61,20 +61,20 @@
             </div>
             <div class="application-settings-section-body">
                 <p data-openstead-managed-status role="status" class="text-sm"></p>
+                <button data-openstead-managed-retry type="button" class="button mt-3" hidden>Retry loading</button>
                 <form data-openstead-managed-login class="mt-4 space-y-3" hidden>
                     <label class="block">Openstead email<input class="input w-full" name="email" type="email" autocomplete="username" required></label>
                     <label class="block">Password<input class="input w-full" name="password" type="password" autocomplete="current-password" required></label>
                     <button class="button button-highlighted" type="submit">Sign in to Openstead</button>
                 </form>
                 <form data-openstead-managed-create class="mt-4 space-y-4" hidden>
-                    <label class="block">Service name<input class="input w-full" name="name" pattern="[a-z0-9][a-z0-9\-]*" maxlength="63" required></label>
                     @if (in_array($kind, ['web', 'static', 'private', 'worker', 'cron'], true))
                         <fieldset class="space-y-2">
-                            <legend class="mb-2 font-semibold">Source</legend>
+                            <legend class="mb-2 font-semibold">Deployment source</legend>
                             <label class="block">
                                 Source type
                                 <select class="input w-full" name="sourceType">
-                                    <option value="github">GitHub App</option>
+                                    <option value="github">Import from GitHub</option>
                                     <option value="repository">Public Git URL</option>
                                     @if ($kind !== 'static')
                                         <option value="image">Container image</option>
@@ -100,6 +100,17 @@
                             <label class="block" data-image hidden>Container image<input class="input w-full" name="image" placeholder="nginx:alpine"></label>
                         </fieldset>
                     @endif
+                    <fieldset class="space-y-3 border-t border-neutral-200 pt-3 dark:border-white/[0.08]">
+                        <legend class="font-semibold">Deployment details</legend>
+                        <label class="block">
+                            Service name
+                            <input class="input w-full" name="name" pattern="[a-z0-9][a-z0-9\-]*" maxlength="63"
+                                title="Use lowercase letters, numbers, and hyphens." required>
+                        </label>
+                        @if ($kind === 'cron')
+                            <label class="block">Schedule (cron)<input class="input w-full" name="schedule" value="0 * * * *" required></label>
+                        @endif
+                    </fieldset>
                     @if (in_array($kind, ['web', 'private', 'static'], true))
                         <details>
                             <summary class="cursor-pointer font-semibold">Build and runtime settings</summary>
@@ -110,15 +121,16 @@
                             @endif
                         </details>
                     @endif
-                    @if ($kind === 'cron')
-                        <label class="block">Schedule<input class="input w-full" name="schedule" value="0 * * * *" required></label>
-                    @endif
-                    <fieldset class="space-y-3">
+                    <fieldset class="space-y-3 border-t border-neutral-200 pt-3 dark:border-white/[0.08]">
                         <legend class="mb-2 font-semibold">Project settings</legend>
                         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                             <label class="block">Workspace<select class="input w-full" name="workspace" required></select></label>
                             <label class="block">Project<select class="input w-full" name="project" required></select></label>
-                            <label class="block" data-new-project hidden>New project name<input class="input w-full" name="projectName" maxlength="80"></label>
+                            <label class="block" data-new-project hidden>
+                                New project name
+                                <input class="input w-full" name="projectName" maxlength="80"
+                                    placeholder="Defaults to the service name">
+                            </label>
                             <label class="block" data-environment>Environment<select class="input w-full" name="environment"></select></label>
                             <label class="block">Location<select class="input w-full" name="region" required></select></label>
                         </div>
@@ -128,7 +140,8 @@
                         <button class="button button-highlighted" type="submit" name="intent" value="deploy" hidden>Deploy</button>
                     </div>
                 </form>
-                <p data-openstead-managed-error role="alert" class="mt-3 text-sm text-error" hidden></p>
+                <p data-openstead-managed-error role="alert" tabindex="-1" class="mt-3 text-sm text-error" hidden></p>
+                <a data-openstead-managed-finished class="button mt-3" href="{{ $deployments }}" hidden>Create another resource</a>
             </div>
         </section>
     @endif

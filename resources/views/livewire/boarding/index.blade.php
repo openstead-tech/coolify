@@ -9,133 +9,41 @@
         <div class="flex w-full flex-col items-center space-y-6">
             @if ($currentState === 'openstead-deploy')
                 <x-openstead-deployments />
-            @elseif ($currentState === 'welcome')
-                <div class="w-full max-w-3xl">
-                    <div class="mb-6 text-center">
-                        <h1 class="text-2xl! font-semibold!">Welcome to Openstead</h1>
-                        <p class="mt-1 text-[13px] text-neutral-500 dark:text-fg-dim">
-                            Choose where to run your applications and databases.
-                        </p>
-                    </div>
-
-                    <x-application.settings-section title="What you will set up" flush>
-                        <div class="divide-y divide-neutral-200 dark:divide-white/[0.07]">
-                            @foreach ([
-                                ['icon' => 'servers', 'title' => 'Deployment location', 'description' => 'Choose Openstead Managed or connect a server of your own.'],
-                                ['icon' => 'settings', 'title' => 'Deployment runtime', 'description' => 'Use the managed runtime or set up Docker on your server.'],
-                                ['icon' => 'projects', 'title' => 'Project structure', 'description' => 'Create a project and its first environment.'],
-                            ] as $onboardingItem)
-                                <div class="flex min-h-14 items-center gap-3 px-4 py-3">
-                                    <span
-                                        class="flex size-8 shrink-0 items-center justify-center rounded-lg border border-neutral-200 bg-neutral-50 text-neutral-500 dark:border-white/[0.08] dark:bg-white/[0.035] dark:text-fg-dim">
-                                        <x-reicon :name="$onboardingItem['icon']" class="size-4" />
-                                    </span>
-                                    <span class="min-w-0">
-                                        <span class="block text-[13px] font-semibold">{{ $onboardingItem['title'] }}</span>
-                                        <span class="mt-0.5 block text-[11px] text-neutral-500 dark:text-fg-faint">{{ $onboardingItem['description'] }}</span>
-                                    </span>
-                                </div>
-                            @endforeach
-                        </div>
-                    </x-application.settings-section>
-
-                    <div class="mt-5 flex flex-col items-center gap-4">
-                        <x-forms.button class="w-full justify-center sm:w-auto sm:min-w-36" wire:click="explanation"
-                            isHighlighted>
-                            Continue
-                        </x-forms.button>
-                        <div
-                            class="inline-flex flex-wrap items-center justify-center gap-0.5 rounded-lg border border-neutral-200 bg-neutral-50 p-0.5 dark:border-white/[0.08] dark:bg-white/[0.05]">
-                            <button type="button" wire:click="skipBoarding"
-                                class="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[12px] font-medium text-neutral-500 transition-colors hover:bg-white hover:text-coollabs dark:text-fg-dim dark:hover:bg-white/[0.06] dark:hover:text-brand-light">
-                                <x-reicon name="arrow-right" class="size-3.5 shrink-0" />
-                                Skip setup
-                            </button>
-                            <x-modal-input title="Need Help?">
-                                <x-slot:content>
-                                    <button type="button"
-                                        class="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[12px] font-medium text-neutral-500 transition-colors hover:bg-white hover:text-coollabs dark:text-fg-dim dark:hover:bg-white/[0.06] dark:hover:text-brand-light">
-                                        <x-reicon name="feedback" class="size-3.5 shrink-0" />
-                                        Contact support
-                                    </button>
-                                </x-slot:content>
-                                <livewire:help />
-                            </x-modal-input>
-                        </div>
-                    </div>
-                </div>
-            @elseif ($currentState === 'explanation')
-                <x-boarding-progress :currentStep="0" />
-                <x-boarding-step title="Platform Overview">
+            @elseif (in_array($currentState, ['welcome', 'explanation', 'select-server-type'], true))
+                <x-boarding-step title="Choose where to deploy">
                     <x-slot:question>
-                        Coolify automates deployment and infrastructure management on your own servers. Deploy applications
-                        from Git, manage databases, and monitor everything without vendor lock-in.
-                    </x-slot:question>
-                    <x-slot:explanation>
-                        <p>
-                            <x-highlighted text="Automation:" /> Coolify handles server configuration, Docker management,
-                            and
-                            deployments automatically.
-                        </p>
-                        <p>
-                            <x-highlighted text="Self-hosted:" /> All data and configurations live on your infrastructure.
-                            Works offline except for external integrations.
-                        </p>
-                        <p>
-                            <x-highlighted text="Monitoring & Alerts:" /> Get real-time notifications via Discord, Telegram,
-                            Email, and other platforms.
-                        </p>
-                    </x-slot:explanation>
-                    <x-slot:actions>
-                        <x-forms.button class="w-full justify-center lg:w-auto" wire:click="explanation"
-                            isHighlighted>
-                            Continue
-                        </x-forms.button>
-                    </x-slot:actions>
-                </x-boarding-step>
-            @elseif ($currentState === 'select-server-type')
-                <x-boarding-progress :currentStep="1" />
-                <x-boarding-step title="Choose Server Type">
-                    <x-slot:question>
-                        Select where to deploy your applications and databases. You can add more servers later.
+                        Start with Openstead Managed or connect infrastructure you already control.
                     </x-slot:question>
                     <x-slot:actions>
                         <div class="w-full space-y-6">
-                            <section>
-                                <h3 class="text-base font-semibold">Deployment infrastructure</h3>
-                                <p class="mb-3 text-sm text-neutral-500 dark:text-neutral-400">Use Openstead Managed or connect a server you already manage.</p>
+                            <section aria-label="Deployment infrastructure">
                                 <div class="grid w-full grid-cols-1 gap-4 lg:grid-cols-2">
-                            <x-openstead-managed-placement />
-                            <button
-                                class="group relative cursor-pointer min-h-36 rounded-[10px] border border-neutral-200 bg-white p-4 text-left shadow-sm transition-all hover:-translate-y-px hover:border-neutral-300 hover:shadow-md dark:border-white/[0.08] dark:bg-white/[0.05] dark:hover:border-white/[0.14]"
-                                wire:target="setServerType('remote')" wire:click="setServerType('remote')">
-                                <span role="button" tabindex="0" aria-label="About remote servers"
-                                    data-tooltip="Any SSH-accessible server, including cloud VPS, bare metal, and self-hosted infrastructure."
-                                    @click.stop @keydown.enter.stop @keydown.space.prevent.stop
-                                    class="absolute top-3 right-3 flex size-6 items-center justify-center rounded-full border border-neutral-200 text-[11px] font-semibold text-neutral-500 hover:border-coollabs/35 hover:text-coollabs dark:border-white/[0.1] dark:text-fg-dim dark:hover:border-brand-light/30 dark:hover:text-brand-light">i</span>
-                                <div class="flex flex-col gap-4 text-left">
-                                    <svg class="size-10" xmlns="http://www.w3.org/2000/svg" fill="none"
-                                        viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round"
-                                            d="M2.25 15a4.5 4.5 0 004.5 4.5H18a3.75 3.75 0 001.332-7.257 3 3 0 00-3.758-3.848 5.25 5.25 0 00-10.233 2.33A4.502 4.502 0 002.25 15z" />
-                                    </svg>
-                                    <div>
-                                        <h3 class="mb-1 text-[14px] font-semibold">IP address or domain</h3>
-                                        <p class="text-sm dark:text-neutral-400">
-                                            Connect via SSH using a server IP address or domain.
-                                        </p>
-                                    </div>
-                                </div>
-                            </button>
+                                    <x-openstead-managed-placement />
+                                    <button
+                                        class="group relative cursor-pointer min-h-36 rounded-[10px] border border-neutral-200 bg-white p-4 text-left shadow-sm transition-all hover:-translate-y-px hover:border-neutral-300 hover:shadow-md dark:border-white/[0.08] dark:bg-white/[0.05] dark:hover:border-white/[0.14]"
+                                        wire:target="setServerType('remote')" wire:click="setServerType('remote')">
+                                        <div class="flex flex-col gap-4 text-left">
+                                            <svg class="size-10" xmlns="http://www.w3.org/2000/svg" fill="none"
+                                                viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                                                <path stroke-linecap="round" stroke-linejoin="round"
+                                                    d="M2.25 15a4.5 4.5 0 004.5 4.5H18a3.75 3.75 0 001.332-7.257 3 3 0 00-3.758-3.848 5.25 5.25 0 00-10.233 2.33A4.502 4.502 0 002.25 15z" />
+                                            </svg>
+                                            <div>
+                                                <h3 class="mb-1 text-[14px] font-semibold">Connect your own server</h3>
+                                                <p class="text-sm dark:text-neutral-400">
+                                                    Use SSH to connect a server by IP address or domain.
+                                                </p>
+                                            </div>
+                                        </div>
+                                    </button>
                                 </div>
                             </section>
 
                             @can('viewAny', App\Models\CloudProviderToken::class)
-                                <section>
-                                    <h3 class="text-base font-semibold">Provision a server</h3>
-                                    <p class="mb-3 text-sm text-neutral-500 dark:text-neutral-400">Create a server with a cloud provider.</p>
+                                <details>
+                                    <summary class="cursor-pointer text-sm font-semibold">Provision a server with a cloud provider</summary>
+                                    <p class="my-3 text-sm text-neutral-500 dark:text-neutral-400">Use your own provider account to create a server.</p>
                                     <div class="grid w-full grid-cols-1 gap-4 lg:grid-cols-2">
-                                @if ($currentState === 'select-server-type')
                                     <x-modal-input title="Connect a Hetzner Server" isFullWidth>
                                         <x-slot:content>
                                             <div
@@ -206,9 +114,8 @@
                                         </x-slot:content>
                                         <livewire:server.new.by-hostinger :limit_reached="false" :from_onboarding="true" />
                                     </x-modal-input>
-                                @endif
                                     </div>
-                                </section>
+                                </details>
                             @endcan
                         </div>
 
@@ -618,7 +525,7 @@
             @endif
         </div>
 
-        @if (!in_array($currentState, ['welcome', 'create-resource', 'openstead-deploy'], true))
+        @if (!in_array($currentState, ['create-resource', 'openstead-deploy'], true))
             <div class="mx-auto mt-6 flex w-full max-w-3xl flex-col items-center gap-3">
                 <div
                     class="inline-flex flex-wrap items-center justify-center gap-0.5 rounded-lg border border-neutral-200 bg-neutral-50 p-0.5 dark:border-white/[0.08] dark:bg-white/[0.05]">
@@ -627,11 +534,13 @@
                         <x-reicon name="arrow-right" class="size-3.5 shrink-0" />
                         Skip setup
                     </button>
+                    @unless (in_array($currentState, ['welcome', 'explanation', 'select-server-type'], true))
                     <button type="button" wire:click="restartBoarding"
                         class="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[12px] font-medium text-neutral-500 transition-colors hover:bg-white hover:text-coollabs dark:text-fg-dim dark:hover:bg-white/[0.06] dark:hover:text-brand-light">
                         <x-reicon name="restart" class="size-3.5 shrink-0" />
                         Restart
                     </button>
+                    @endunless
                     <x-modal-input title="Need Help?">
                         <x-slot:content>
                             <button type="button"

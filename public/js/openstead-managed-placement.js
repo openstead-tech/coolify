@@ -44,12 +44,16 @@ function install(root) {
     const create = root.querySelector("[data-openstead-managed-create]");
     const status = root.querySelector("[data-openstead-managed-status]");
     const error = root.querySelector("[data-openstead-managed-error]");
+    const retry = root.querySelector("[data-openstead-managed-retry]");
+    const finished = root.querySelector("[data-openstead-managed-finished]");
     const field = name => create.elements.namedItem(name);
     const draft = field("intent")[0];
     const deploy = field("intent")[1];
     let overview;
     let loading = false;
-    let attempt;
+    let requestedWorkspace;
+    let lastSuggestedName = "";
+    const requestKeys = new Map();
     const githubRoot = root.querySelector("[data-github-picker]");
     const github = githubRoot && githubPicker(githubRoot, { request, post, kind, onChange: preferences });
     const returning = new URLSearchParams(location.search);
@@ -60,9 +64,10 @@ function install(root) {
         const environments = project?.environments ?? [];
         const newProject = field("project").value === "new";
         root.querySelector("[data-new-project]").hidden = !newProject;
-        field("projectName").required = newProject;
+        field("projectName").disabled = !newProject;
         root.querySelector("[data-environment]").hidden = newProject;
         field("environment").required = !newProject;
+        field("environment").disabled = newProject;
         options(field("environment"), environments, field("environment").value);
         const source = field("sourceType")?.value;
         if (hasSource) {
@@ -74,14 +79,22 @@ function install(root) {
             field("image").required = source === "image";
             field("image").disabled = source !== "image";
         }
+        if (source === "github" && github.source && (!field("name").value || field("name").value === lastSuggestedName)) {
+            const repository = github.source.repository.split("/").filter(Boolean).at(-1) ?? "";
+            lastSuggestedName = repository.replace(/\.git$/i, "").toLowerCase()
+                .replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 63);
+            field("name").value = lastSuggestedName;
+        }
         draft.disabled = loading || (!newProject && !environments.length) || (source === "github" && !github.source);
         deploy.disabled = draft.disabled;
     }
 
     async function overviewFor(workspace = "") {
+        requestedWorkspace = workspace;
         signIn.hidden = true;
         create.hidden = true;
-        status.textContent = "Loading Openstead placement options…";
+        retry.hidden = true;
+        status.textContent = "Loading deployment settings…";
         try {
             const query = new URLSearchParams({ mode: "overview", strict: "1" });
             if (workspace) query.set("workspace", workspace);
@@ -93,8 +106,8 @@ function install(root) {
             }
             if (!writable.some(({ id }) => id === overview.selected)) return overviewFor(writable[0].id);
             if (overview.accessError) throw new Error(overview.accessError);
+            options(field("project"), [{ id: "new", name: "Create a project" }, ...overview.projects], field("project").value);
             options(field("workspace"), writable, overview.selected);
-            options(field("project"), [...overview.projects, { id: "new", name: "Create a project" }], field("project").value);
             options(field("region"), overview.catalog.regions.map(region => region.id === "auto"
                 ? { ...region, name: "Automatic placement" } : region), field("region").value);
             if (!overview.catalog.serviceTypes.some(({ id }) => id === kind)) {
@@ -104,17 +117,21 @@ function install(root) {
             const { capabilities } = await request("/api/v1/catalog");
             deploy.hidden = !(capabilities.deployments && capabilities.workerOnline);
             status.textContent = deploy.hidden
-                ? "You can save a draft. The Openstead deployment worker is currently unavailable."
-                : "Openstead assigns a managed host in the selected location.";
+                ? "Deployments are currently unavailable. You can still save a draft."
+                : "";
             const githubResult = overview.selected === returnWorkspace && returning.get("github");
-            if (githubResult === "connected") status.textContent += " GitHub connected.";
-            if (githubResult === "cancelled") status.textContent += " GitHub connection cancelled.";
+            if (githubResult === "connected") status.textContent = [status.textContent, "GitHub connected."].filter(Boolean).join(" ");
+            if (githubResult === "cancelled") status.textContent = [status.textContent, "GitHub connection cancelled."].filter(Boolean).join(" ");
             preferences();
             create.hidden = false;
             if (github) void github.load(overview.selected, overview.workspace.role);
         } catch (failure) {
-            if (failure.status !== 401) throw failure;
-            status.textContent = "Sign in with your Openstead account.";
+            if (failure.status !== 401) {
+                status.textContent = "Deployment settings could not be loaded.";
+                retry.hidden = false;
+                throw failure;
+            }
+            status.textContent = "Sign in to continue.";
             signIn.hidden = false;
         }
     }
@@ -124,14 +141,17 @@ function install(root) {
         loading = true;
         error.hidden = true;
         root.setAttribute("aria-busy", "true");
+        create.inert = signIn.inert = true;
         try {
             await callback();
         } catch (failure) {
             error.textContent = failure.message;
             error.hidden = false;
+            error.focus();
         } finally {
             loading = false;
             root.removeAttribute("aria-busy");
+            create.inert = signIn.inert = false;
             if (!create.hidden) preferences();
         }
     }
@@ -139,12 +159,13 @@ function install(root) {
     signIn.addEventListener("submit", event => {
         event.preventDefault();
         const data = Object.fromEntries(new FormData(signIn));
-        signIn.reset();
+        signIn.elements.namedItem("password").value = "";
         void run(async () => {
             await post("/api/auth/browser/v1/auth/login", data);
             await overviewFor(returnWorkspace);
         });
     });
+    retry.addEventListener("click", () => { void run(() => overviewFor(requestedWorkspace)); });
     field("workspace").addEventListener("change", () => {
         void run(() => overviewFor(field("workspace").value));
     });
@@ -154,40 +175,46 @@ function install(root) {
         const form = Object.fromEntries(new FormData(create));
         const launch = event.submitter?.value === "deploy" && !deploy.hidden;
         if (form.sourceType === "github" && !github.source) return;
-        const signature = JSON.stringify([form, launch, form.sourceType === "github" ? github.source : null]);
-        if (attempt?.signature !== signature) attempt = {
-            signature, projectKey: crypto.randomUUID(), serviceKey: crypto.randomUUID(),
-        };
-        const current = attempt;
         const workspace = "/api/v1/workspaces/" + encodeURIComponent(overview.selected);
+        const githubSource = form.sourceType === "github" ? github.source : null;
         draft.disabled = deploy.disabled = true;
 
+        function save(collection, payload) {
+            const requestPath = workspace + "/" + collection;
+            const fingerprint = JSON.stringify([requestPath, payload]);
+            if (!requestKeys.has(fingerprint)) requestKeys.set(fingerprint, crypto.randomUUID());
+            return post(requestPath, payload, requestKeys.get(fingerprint));
+        }
+
         void run(async () => {
+            const name = form.name.trim();
             let { project: projectId, environment: environmentId } = form;
             if (projectId === "new") {
-                const { project } = await post(workspace + "/projects", { name: form.projectName.trim() }, current.projectKey);
+                const { project } = await save("projects", { name: form.projectName?.trim() || name });
                 projectId = project.id;
                 environmentId = project.environments[0].id;
+                overview.projects.push(project);
+                field("project").add(new Option(project.name, projectId));
+                field("project").value = projectId;
             }
             const configuration = { region: form.region };
             if (kind === "cron") configuration.schedule = form.schedule.trim();
             if (form.port) configuration.port = Number(form.port);
             if (form.publishDirectory?.trim()) configuration.publishDirectory = form.publishDirectory.trim();
             if (hasSource) {
-                if (form.sourceType === "github" && !github.source) throw new Error("Select a GitHub repository and branch.");
                 if (form.sourceType === "image") {
                     Object.assign(configuration, { sourceType: "image", image: form.image.trim(), buildMethod: "image" });
                 } else {
-                    const source = form.sourceType === "github" ? github.source
+                    const source = form.sourceType === "github" ? githubSource
                         : { repository: form.repository.trim(), branch: form.branch.trim() || "main" };
                     Object.assign(configuration, { sourceType: "repository", ...source });
                 }
             }
-            const { service } = await post(workspace + "/services", {
-                projectId, environmentId, name: form.name.trim(), kind, configuration, deploy: launch,
-            }, current.serviceKey);
+            const { service } = await save("services", {
+                projectId, environmentId, name, kind, configuration, deploy: launch,
+            });
             create.hidden = true;
-            attempt = null;
+            finished.hidden = false;
             status.textContent = launch
                 ? `Deployment queued for ${service.name}.`
                 : `Saved ${service.name} as a draft in Openstead.`;
