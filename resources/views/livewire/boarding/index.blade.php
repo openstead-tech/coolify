@@ -1,4 +1,7 @@
 @php use App\Enums\ProxyTypes; @endphp
+@assets
+    <script type="module" src="{{ asset('js/openstead-managed-placement.js') }}"></script>
+@endassets
 <x-slot:title>
     Onboarding | Coolify
     </x-slot>
@@ -9,15 +12,15 @@
                     <div class="mb-6 text-center">
                         <h1 class="text-2xl! font-semibold!">Welcome to Coolify</h1>
                         <p class="mt-1 text-[13px] text-neutral-500 dark:text-fg-dim">
-                            Connect your first server and start deploying in minutes.
+                            Choose where to run your applications and databases.
                         </p>
                     </div>
 
                     <x-application.settings-section title="What you will set up" flush>
                         <div class="divide-y divide-neutral-200 dark:divide-white/[0.07]">
                             @foreach ([
-                                ['icon' => 'servers', 'title' => 'Server connection', 'description' => 'Connect through SSH to host your resources.'],
-                                ['icon' => 'settings', 'title' => 'Docker environment', 'description' => 'Validate and configure the deployment runtime.'],
+                                ['icon' => 'servers', 'title' => 'Deployment location', 'description' => 'Choose Openstead Managed or connect a server of your own.'],
+                                ['icon' => 'settings', 'title' => 'Deployment runtime', 'description' => 'Use the managed runtime or set up Docker on your server.'],
                                 ['icon' => 'projects', 'title' => 'Project structure', 'description' => 'Create a project and its first environment.'],
                             ] as $onboardingItem)
                                 <div class="flex min-h-14 items-center gap-3 px-4 py-3">
@@ -96,6 +99,7 @@
                     </x-slot:question>
                     <x-slot:actions>
                         <div class="w-full space-y-6">
+                            <x-openstead-managed-placement />
                             <section>
                                 <h3 class="text-base font-semibold">Add a server</h3>
                                 <p class="mb-3 text-sm text-neutral-500 dark:text-neutral-400">Use this machine or connect a server you already manage.</p>
