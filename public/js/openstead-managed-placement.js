@@ -2,7 +2,6 @@
 // Coolify's self-hosted team and server credentials.
 const api = "/openstead-api";
 const databases = new Set(["postgres", "mysql", "redis"]);
-const supported = new Set(["web", "static", ...databases]);
 
 class RequestError extends Error {
     constructor(status, body) {
@@ -37,7 +36,8 @@ function options(select, entries, selected) {
 }
 
 function install(root) {
-    const dialog = root.querySelector("dialog");
+    const kind = root.dataset.resourceKind;
+    const hasSource = !databases.has(kind);
     const signIn = root.querySelector("[data-openstead-managed-login]");
     const create = root.querySelector("[data-openstead-managed-create]");
     const status = root.querySelector("[data-openstead-managed-status]");
@@ -58,17 +58,14 @@ function install(root) {
         root.querySelector("[data-environment]").hidden = newProject;
         field("environment").required = !newProject;
         options(field("environment"), environments, field("environment").value);
-        const source = !databases.has(field("kind").value);
-        const staticSite = field("kind").value === "static";
-        if (staticSite) field("sourceType").value = "repository";
-        field("sourceType").options[1].disabled = staticSite;
-        const image = source && field("sourceType").value === "image";
-        root.querySelector("[data-source-fields]").hidden = !source;
-        root.querySelectorAll("[data-repository]").forEach(node => node.hidden = image);
-        root.querySelector("[data-image]").hidden = !image;
-        field("repository").required = source && !image;
-        field("image").required = image;
-        draft.disabled = loading || (!newProject && !environments.length) || !field("kind").value;
+        if (hasSource) {
+            const image = field("sourceType").value === "image";
+            root.querySelectorAll("[data-repository]").forEach(node => { node.hidden = image; });
+            root.querySelector("[data-image]").hidden = !image;
+            field("repository").required = !image;
+            field("image").required = image;
+        }
+        draft.disabled = loading || (!newProject && !environments.length);
         deploy.disabled = draft.disabled;
     }
 
@@ -91,7 +88,10 @@ function install(root) {
             options(field("project"), [...overview.projects, { id: "new", name: "Create a project" }], field("project").value);
             options(field("region"), overview.catalog.regions.map(region => region.id === "auto"
                 ? { ...region, name: "Automatic placement" } : region), field("region").value);
-            options(field("kind"), overview.catalog.serviceTypes.filter(({ id }) => supported.has(id)), field("kind").value);
+            if (!overview.catalog.serviceTypes.some(({ id }) => id === kind)) {
+                status.textContent = "This deployment type is unavailable in Openstead.";
+                return;
+            }
             const { capabilities } = await request("/api/v1/catalog");
             deploy.hidden = !(capabilities.deployments && capabilities.workerOnline);
             status.textContent = deploy.hidden
@@ -110,7 +110,7 @@ function install(root) {
         if (loading) return;
         loading = true;
         error.hidden = true;
-        dialog.setAttribute("aria-busy", "true");
+        root.setAttribute("aria-busy", "true");
         try {
             await callback();
         } catch (failure) {
@@ -118,19 +118,11 @@ function install(root) {
             error.hidden = false;
         } finally {
             loading = false;
-            dialog.removeAttribute("aria-busy");
+            root.removeAttribute("aria-busy");
             if (!create.hidden) preferences();
         }
     }
 
-    function open() {
-        if (dialog.open) return;
-        dialog.showModal();
-        void run(() => overviewFor());
-    }
-
-    root.querySelector("[data-openstead-managed-open]").addEventListener("click", open);
-    root.querySelector("[data-openstead-managed-close]").addEventListener("click", () => dialog.close());
     signIn.addEventListener("submit", event => {
         event.preventDefault();
         const data = Object.fromEntries(new FormData(signIn));
@@ -143,7 +135,7 @@ function install(root) {
     field("workspace").addEventListener("change", () => {
         void run(() => overviewFor(field("workspace").value));
     });
-    for (const name of ["project", "kind", "sourceType"]) field(name).addEventListener("change", preferences);
+    for (const name of ["project", "sourceType"]) field(name)?.addEventListener("change", preferences);
     create.addEventListener("submit", event => {
         event.preventDefault();
         const form = Object.fromEntries(new FormData(create));
@@ -164,14 +156,17 @@ function install(root) {
                 environmentId = project.environments[0].id;
             }
             const configuration = { region: form.region };
-            if (!databases.has(form.kind)) {
-                const image = form.kind !== "static" && form.sourceType === "image";
+            if (kind === "cron") configuration.schedule = form.schedule.trim();
+            if (form.port) configuration.port = Number(form.port);
+            if (form.publishDirectory?.trim()) configuration.publishDirectory = form.publishDirectory.trim();
+            if (hasSource) {
+                const image = form.sourceType === "image";
                 Object.assign(configuration, image
                     ? { sourceType: "image", image: form.image.trim(), buildMethod: "image" }
                     : { sourceType: "repository", repository: form.repository.trim(), branch: form.branch.trim() || "main" });
             }
             const { service } = await post(workspace + "/services", {
-                projectId, environmentId, name: form.name.trim(), kind: form.kind, configuration, deploy: launch,
+                projectId, environmentId, name: form.name.trim(), kind, configuration, deploy: launch,
             }, current.serviceKey);
             create.hidden = true;
             attempt = null;
@@ -180,13 +175,8 @@ function install(root) {
                 : `Saved ${service.name} as a draft in Openstead.`;
         });
     });
-    open();
+    void run(() => overviewFor());
 }
 
-document.addEventListener("click", event => {
-    const trigger = event.target instanceof Element && event.target.closest("[data-openstead-managed-open]");
-    const root = trigger && trigger.closest("[data-openstead-managed]");
-    if (!root || root.dataset.bound) return;
-    root.dataset.bound = "true";
-    install(root);
-});
+const page = document.querySelector("[data-openstead-managed]");
+if (page) install(page);

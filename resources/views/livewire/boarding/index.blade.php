@@ -3,14 +3,16 @@
     <script type="module" src="{{ asset('js/openstead-managed-placement.js') }}"></script>
 @endassets
 <x-slot:title>
-    Onboarding | Coolify
+    {{ $currentState === 'openstead-deploy' ? 'Deployments | Openstead' : 'Onboarding | Openstead' }}
     </x-slot>
     <section class="application-settings-form w-full py-6">
         <div class="flex w-full flex-col items-center space-y-6">
-            @if ($currentState === 'welcome')
+            @if ($currentState === 'openstead-deploy')
+                <x-openstead-deployments />
+            @elseif ($currentState === 'welcome')
                 <div class="w-full max-w-3xl">
                     <div class="mb-6 text-center">
-                        <h1 class="text-2xl! font-semibold!">Welcome to Coolify</h1>
+                        <h1 class="text-2xl! font-semibold!">Welcome to Openstead</h1>
                         <p class="mt-1 text-[13px] text-neutral-500 dark:text-fg-dim">
                             Choose where to run your applications and databases.
                         </p>
@@ -99,35 +101,11 @@
                     </x-slot:question>
                     <x-slot:actions>
                         <div class="w-full space-y-6">
-                            <x-openstead-managed-placement />
                             <section>
-                                <h3 class="text-base font-semibold">Add a server</h3>
-                                <p class="mb-3 text-sm text-neutral-500 dark:text-neutral-400">Use this machine or connect a server you already manage.</p>
+                                <h3 class="text-base font-semibold">Deployment infrastructure</h3>
+                                <p class="mb-3 text-sm text-neutral-500 dark:text-neutral-400">Use Openstead Managed or connect a server you already manage.</p>
                                 <div class="grid w-full grid-cols-1 gap-4 lg:grid-cols-2">
-                            <button
-                                class="group relative cursor-pointer min-h-36 rounded-[10px] border border-neutral-200 bg-white p-4 text-left shadow-sm transition-all hover:-translate-y-px hover:border-neutral-300 hover:shadow-md dark:border-white/[0.08] dark:bg-white/[0.05] dark:hover:border-white/[0.14]"
-                                wire:target="setServerType('localhost')" wire:click="setServerType('localhost')">
-                                <span role="button" tabindex="0" aria-label="About this machine"
-                                    data-tooltip="The machine running Coolify. Not recommended for production workloads due to resource contention."
-                                    @click.stop @keydown.enter.stop @keydown.space.prevent.stop
-                                    class="absolute top-3 right-3 flex size-6 items-center justify-center rounded-full border border-neutral-200 text-[11px] font-semibold text-neutral-500 hover:border-coollabs/35 hover:text-coollabs dark:border-white/[0.1] dark:text-fg-dim dark:hover:border-brand-light/30 dark:hover:text-brand-light">i</span>
-                                <div class="flex flex-col gap-4 text-left">
-                                    <svg class="size-10" xmlns="http://www.w3.org/2000/svg" fill="none"
-                                        viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round"
-                                            d="M5.25 14.25h13.5m-13.5 0a3 3 0 01-3-3m3 3a3 3 0 100 6h13.5a3 3 0 100-6m-16.5-3a3 3 0 013-3h13.5a3 3 0 013 3m-19.5 0a4.5 4.5 0 01.9-2.7L5.737 5.1a3.375 3.375 0 012.7-1.35h7.126c1.062 0 2.062.5 2.7 1.35l2.587 3.45a4.5 4.5 0 01.9 2.7m0 0a3 3 0 01-3 3m0 3h.008v.008h-.008v-.008zm0-6h.008v.008h-.008v-.008zm-3 6h.008v.008h-.008v-.008zm0-6h.008v.008h-.008v-.008z" />
-                                    </svg>
-                                    <div>
-                                        <h3 class="mb-1 text-[14px] font-semibold">This machine</h3>
-                                        <p class="text-sm dark:text-neutral-400">
-                                            Deploy on the server running Coolify. Best for testing and single-server setups.
-                                        </p>
-                                    </div>
-                                </div>
-                            </button>
-
-
-
+                            <x-openstead-managed-placement />
                             <button
                                 class="group relative cursor-pointer min-h-36 rounded-[10px] border border-neutral-200 bg-white p-4 text-left shadow-sm transition-all hover:-translate-y-px hover:border-neutral-300 hover:shadow-md dark:border-white/[0.08] dark:bg-white/[0.05] dark:hover:border-white/[0.14]"
                                 wire:target="setServerType('remote')" wire:click="setServerType('remote')">
@@ -640,7 +618,7 @@
             @endif
         </div>
 
-        @if ($currentState !== 'welcome' && $currentState !== 'create-resource')
+        @if (!in_array($currentState, ['welcome', 'create-resource', 'openstead-deploy'], true))
             <div class="mx-auto mt-6 flex w-full max-w-3xl flex-col items-center gap-3">
                 <div
                     class="inline-flex flex-wrap items-center justify-center gap-0.5 rounded-lg border border-neutral-200 bg-neutral-50 p-0.5 dark:border-white/[0.08] dark:bg-white/[0.05]">
