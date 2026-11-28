@@ -1,3 +1,5 @@
+import { githubPicker } from "./openstead-github-picker.js";
+
 // Keep the managed flow on the Openstead browser session, distinct from
 // Coolify's self-hosted team and server credentials.
 const api = "/openstead-api";
@@ -48,6 +50,10 @@ function install(root) {
     let overview;
     let loading = false;
     let attempt;
+    const githubRoot = root.querySelector("[data-github-picker]");
+    const github = githubRoot && githubPicker(githubRoot, { request, post, kind, onChange: preferences });
+    const returning = new URLSearchParams(location.search);
+    const returnWorkspace = returning.get("github") ? returning.get("workspace") : "";
 
     function preferences() {
         const project = overview?.projects.find(({ id }) => id === field("project").value);
@@ -58,14 +64,17 @@ function install(root) {
         root.querySelector("[data-environment]").hidden = newProject;
         field("environment").required = !newProject;
         options(field("environment"), environments, field("environment").value);
+        const source = field("sourceType")?.value;
         if (hasSource) {
-            const image = field("sourceType").value === "image";
-            root.querySelectorAll("[data-repository]").forEach(node => { node.hidden = image; });
-            root.querySelector("[data-image]").hidden = !image;
-            field("repository").required = !image;
-            field("image").required = image;
+            githubRoot.hidden = source !== "github";
+            root.querySelectorAll("[data-repository]").forEach(node => { node.hidden = source !== "repository"; });
+            root.querySelector("[data-image]").hidden = source !== "image";
+            field("repository").required = source === "repository";
+            field("repository").disabled = field("branch").disabled = source !== "repository";
+            field("image").required = source === "image";
+            field("image").disabled = source !== "image";
         }
-        draft.disabled = loading || (!newProject && !environments.length);
+        draft.disabled = loading || (!newProject && !environments.length) || (source === "github" && !github.source);
         deploy.disabled = draft.disabled;
     }
 
@@ -97,8 +106,12 @@ function install(root) {
             status.textContent = deploy.hidden
                 ? "You can save a draft. The Openstead deployment worker is currently unavailable."
                 : "Openstead assigns a managed host in the selected location.";
+            const githubResult = overview.selected === returnWorkspace && returning.get("github");
+            if (githubResult === "connected") status.textContent += " GitHub connected.";
+            if (githubResult === "cancelled") status.textContent += " GitHub connection cancelled.";
             preferences();
             create.hidden = false;
+            if (github) void github.load(overview.selected, overview.workspace.role);
         } catch (failure) {
             if (failure.status !== 401) throw failure;
             status.textContent = "Sign in with your Openstead account.";
@@ -129,7 +142,7 @@ function install(root) {
         signIn.reset();
         void run(async () => {
             await post("/api/auth/browser/v1/auth/login", data);
-            await overviewFor();
+            await overviewFor(returnWorkspace);
         });
     });
     field("workspace").addEventListener("change", () => {
@@ -140,7 +153,8 @@ function install(root) {
         event.preventDefault();
         const form = Object.fromEntries(new FormData(create));
         const launch = event.submitter?.value === "deploy" && !deploy.hidden;
-        const signature = JSON.stringify([form, launch]);
+        if (form.sourceType === "github" && !github.source) return;
+        const signature = JSON.stringify([form, launch, form.sourceType === "github" ? github.source : null]);
         if (attempt?.signature !== signature) attempt = {
             signature, projectKey: crypto.randomUUID(), serviceKey: crypto.randomUUID(),
         };
@@ -160,10 +174,14 @@ function install(root) {
             if (form.port) configuration.port = Number(form.port);
             if (form.publishDirectory?.trim()) configuration.publishDirectory = form.publishDirectory.trim();
             if (hasSource) {
-                const image = form.sourceType === "image";
-                Object.assign(configuration, image
-                    ? { sourceType: "image", image: form.image.trim(), buildMethod: "image" }
-                    : { sourceType: "repository", repository: form.repository.trim(), branch: form.branch.trim() || "main" });
+                if (form.sourceType === "github" && !github.source) throw new Error("Select a GitHub repository and branch.");
+                if (form.sourceType === "image") {
+                    Object.assign(configuration, { sourceType: "image", image: form.image.trim(), buildMethod: "image" });
+                } else {
+                    const source = form.sourceType === "github" ? github.source
+                        : { repository: form.repository.trim(), branch: form.branch.trim() || "main" };
+                    Object.assign(configuration, { sourceType: "repository", ...source });
+                }
             }
             const { service } = await post(workspace + "/services", {
                 projectId, environmentId, name: form.name.trim(), kind, configuration, deploy: launch,
@@ -175,7 +193,7 @@ function install(root) {
                 : `Saved ${service.name} as a draft in Openstead.`;
         });
     });
-    void run(() => overviewFor());
+    void run(() => overviewFor(returnWorkspace));
 }
 
 const page = document.querySelector("[data-openstead-managed]");

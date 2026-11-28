@@ -71,17 +71,32 @@
                     @if (in_array($kind, ['web', 'static', 'private', 'worker', 'cron'], true))
                         <fieldset class="space-y-2">
                             <legend class="mb-2 font-semibold">Source</legend>
-                            <label class="block" @if ($kind === 'static') hidden @endif>
+                            <label class="block">
                                 Source type
                                 <select class="input w-full" name="sourceType">
-                                    <option value="repository">Git repository</option>
+                                    <option value="github">GitHub App</option>
+                                    <option value="repository">Public Git URL</option>
                                     @if ($kind !== 'static')
                                         <option value="image">Container image</option>
                                     @endif
                                 </select>
                             </label>
-                            <label class="block" data-repository>Repository URL<input class="input w-full" name="repository" type="url"></label>
-                            <label class="block" data-repository>Branch<input class="input w-full" name="branch" value="main"></label>
+                            <div data-github-picker class="space-y-2">
+                                <p data-github-status role="status" class="text-sm text-neutral-500 dark:text-fg-dim"></p>
+                                <button type="button" class="button" data-github-connect hidden>Connect GitHub</button>
+                                <div data-github-repositories class="space-y-2" hidden>
+                                    <label class="block">GitHub account<select class="input w-full" data-github-account></select></label>
+                                    <label class="block">Repository<select class="input w-full" data-github-repository></select></label>
+                                    <div class="flex items-center gap-2" data-github-pagination hidden>
+                                        <button type="button" class="button" data-github-previous>Previous repositories</button>
+                                        <button type="button" class="button" data-github-next>More repositories</button>
+                                    </div>
+                                    <label class="block">GitHub branch<select class="input w-full" data-github-branch></select></label>
+                                    <button type="button" class="button" data-github-more-branches hidden>More branches</button>
+                                </div>
+                            </div>
+                            <label class="block" data-repository hidden>Repository URL<input class="input w-full" name="repository" type="url"></label>
+                            <label class="block" data-repository hidden>Branch<input class="input w-full" name="branch" value="main"></label>
                             <label class="block" data-image hidden>Container image<input class="input w-full" name="image" placeholder="nginx:alpine"></label>
                         </fieldset>
                     @endif
