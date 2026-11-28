@@ -145,7 +145,7 @@
                                         <li>The correct public key is in your <code
                                                 class="bg-red-200 dark:bg-red-900 px-1 rounded-sm">~/.ssh/authorized_keys</code>
                                             file for the specified user</li>
-                                        <li>Or skip the boarding process and manually add a new private key to Coolify and
+                                        <li>Or skip the boarding process and manually add a new private key to Openstead and
                                             the server</li>
                                     </ul>
                                 </div>
@@ -233,7 +233,7 @@
                                 <span class="min-w-0">
                                     <span class="block text-[13px] font-semibold">Generate new key</span>
                                     <span class="mt-0.5 block text-[12px] leading-5 text-neutral-500 dark:text-fg-dim">
-                                        Create an ED25519 key pair in Coolify.
+                                        Create an ED25519 key pair in Openstead.
                                     </span>
                                 </span>
                             </button>
@@ -251,7 +251,7 @@
                             file.
                         </p>
                         <p>
-                            <x-highlighted text="Key Generation:" /> Coolify generates ED25519 keys by default for optimal
+                            <x-highlighted text="Key Generation:" /> Openstead generates ED25519 keys by default for optimal
                             security and performance.
                         </p>
                     </x-slot:explanation>
@@ -301,7 +301,7 @@
                     </x-slot:actions>
                     <x-slot:explanation>
                         <p>
-                            <x-highlighted text="Key Storage:" /> Private keys are encrypted at rest in Coolify's database.
+                            <x-highlighted text="Key Storage:" /> Private keys are encrypted at rest in Openstead’s database.
                         </p>
                         <p>
                             <x-highlighted text="Public Key Distribution:" /> Deploy the public key to
@@ -349,7 +349,7 @@
                 <x-boarding-progress :currentStep="2" />
                 <x-boarding-step title="Server Validation">
                     <x-slot:question>
-                        Coolify will automatically install Docker {{ $minDockerVersion }}+ if not present.
+                        Openstead will automatically install Docker {{ $minDockerVersion }}+ if not present.
                     </x-slot:question>
                     <x-slot:actions>
                         <div class="flex w-full flex-col gap-4">
@@ -404,7 +404,7 @@
                     </x-slot:actions>
                     <x-slot:explanation>
                         <p>
-                            <x-highlighted text="Automated Setup:" /> Coolify installs Docker Engine, Docker Compose, and
+                            <x-highlighted text="Automated Setup:" /> Openstead installs Docker Engine, Docker Compose, and
                             configures system requirements automatically.
                         </p>
                         <p>
