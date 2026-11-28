@@ -162,11 +162,6 @@
         window.storedUiScale = () => ['80', '90', '100'].includes(localStorage.uiScale) ? localStorage.uiScale : '100';
         window.applyStoredTheme = () => {
             const root = document.documentElement;
-            if (@js(config('openstead.managed')) && !localStorage.theme) {
-                const paper = window.customThemePresets.find((preset) => preset.name === 'Paper').theme;
-                localStorage.customTheme = window.customThemeKeys.map((key) => paper[key]).join(' ');
-                localStorage.theme = 'custom';
-            }
             const theme = localStorage.theme === 'purple' ? 'custom' : (localStorage.theme || 'dark');
             root.dataset.navStyle = localStorage.navStyle === 'floating' ? 'floating' : 'default';
             root.dataset.navItems = localStorage.navItems === 'flat' ? 'flat' : '3d';
@@ -397,7 +392,7 @@
     @use('App\Models\InstanceSettings')
     @php
 
-        $instanceSettings = config('openstead.managed') ? null : instanceSettings();
+        $instanceSettings = instanceSettings();
         $name = null;
 
         if ($instanceSettings) {
@@ -408,7 +403,7 @@
             }
         }
     @endphp
-    <title>{{ $name }}{{ $title ?? config('app.name') }}</title>
+    <title>{{ $name }}{{ $title ?? 'Coolify' }}</title>
     @env('local')
         <link rel="icon" href="{{ asset('coolify-logo-dev-transparent.png') }}" type="image/png" />
     @else
