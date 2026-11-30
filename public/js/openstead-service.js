@@ -99,6 +99,29 @@ function safeURL(value) {
 
 function install(root) {
     const select = key => root.querySelector(`[data-resource-${key}]`);
+    const nav = select("nav");
+    const navWrap = select("nav-wrap");
+    const toolbar = select("actions");
+    const deployButton = select("deploy");
+    const breadcrumb = select("breadcrumb");
+    const nativeSidebar = document.getElementById("main-nav-context-0");
+    if (nativeSidebar) nativeSidebar.append(navWrap);
+    const desktopActions = document.getElementById("resource-action-hud-slot");
+    const desktopBreadcrumb = document.getElementById("server-topbar-context");
+    const desktop = window.matchMedia("(min-width: 1280px)");
+    const dock = () => {
+        (desktop.matches && desktopActions ? desktopActions : select("action-anchor")).append(toolbar);
+        (desktop.matches && desktopBreadcrumb ? desktopBreadcrumb : select("name").parentElement).append(breadcrumb);
+    };
+    dock();
+    desktop.addEventListener("change", dock);
+    document.addEventListener("livewire:navigating", () => {
+        desktop.removeEventListener("change", dock);
+        if (navWrap.parentElement !== select("nav-anchor")) navWrap.remove();
+        if (toolbar.parentElement !== select("action-anchor")) toolbar.remove();
+        if (breadcrumb.parentElement === desktopBreadcrumb) breadcrumb.remove();
+    }, { once: true });
+
     const panel = select("panel");
     const status = select("status");
     const errors = select("error");
@@ -128,7 +151,7 @@ function install(root) {
         running = true;
         errors.hidden = true;
         root.setAttribute("aria-busy", "true");
-        panel.inert = signIn.inert = select("deploy").disabled = true;
+        panel.inert = signIn.inert = deployButton.disabled = true;
         try {
             await action();
         } catch (error) {
@@ -136,7 +159,8 @@ function install(root) {
             errors.hidden = false;
         } finally {
             root.removeAttribute("aria-busy");
-            panel.inert = signIn.inert = select("deploy").disabled = running = false;
+            panel.inert = signIn.inert = running = false;
+            deployButton.disabled = !workerOnline || !writable || !!service?.archived;
         }
     }
 
@@ -148,54 +172,89 @@ function install(root) {
         });
     }
 
-    async function general() {
-        panel.replaceChildren(values([
-            ["Type", service.kind], ["Status", service.displayStatus ?? service.status],
-            ["Region", service.deployedRegion ?? service.configuration.region],
-            ["Source", service.configuration.repository || service.configuration.image],
-            ["Branch", service.configuration.sourceType === "repository" ? service.configuration.branch : null],
-        ]));
-        if (service.runtimeDetail) panel.append(note(service.runtimeDetail));
-        if (!workerOnline) panel.append(note("Deployment workers are unavailable in this environment."));
-        if (!writable) return;
-        if (workerOnline && service.liveDeploymentId && !service.archived) {
-            const toolbar = createElement("div", null, "flex flex-wrap gap-2");
-            const actions = service.lifecycleStatus === "suspended"
-                ? [["resume", "Resume"]] : [["restart", "Restart"], ["suspend", "Suspend"]];
-            for (const [action, label] of actions) toolbar.append(button(label, () => void run(async () => {
-                if (action === "suspend" && !confirm(`Suspend ${service.name}?`)) return;
+    function settingsCard(name, id, ...contents) {
+        const card = select("settings-card").content.firstElementChild.cloneNode(true);
+        card.id = id;
+        card.classList.add("scroll-mt-20");
+        card.querySelector("h3").textContent = name;
+        card.querySelector(".application-settings-section-body").append(...contents);
+        return card;
+    }
+
+    function setupLifecycle() {
+        const menu = toolbar.querySelector("[data-resource-menu]");
+        const lifecycle = toolbar.querySelector("[data-resource-lifecycle]");
+        menu.hidden = !workerOnline || !writable || !service.liveDeploymentId || service.archived;
+        if (menu.hidden) return;
+        const actions = service.lifecycleStatus === "suspended"
+            ? [["resume", "Resume"]] : [["restart", "Restart"], ["suspend", "Stop"]];
+        lifecycle.replaceChildren(...actions.map(([action, label]) => {
+            const control = button(label, () => void run(async () => {
+                if (action === "suspend" && !confirm(`Stop ${service.name}?`)) return;
                 if (actionKey?.action !== action) actionKey = { action, id: crypto.randomUUID() };
                 const { operation } = await post(path + "/actions", { action }, actionKey.id);
                 location.assign(href("general", { operation: operation.id }));
-            })));
-            panel.append(toolbar);
-        }
+            }));
+            control.className = "listbox-option";
+            return control;
+        }));
+    }
+
+    async function general() {
+        const config = service.configuration;
+        const isDatabase = databases.has(service.kind);
+        const destination = [note("Openstead Managed"), values([
+            ["Region", service.deployedRegion ?? config.region], ["Health", service.healthStatus ?? service.status],
+        ])];
+        const appURL = safeURL(service.url);
+        if (appURL && website.has(service.kind)) destination.push(link(new URL(appURL).host, appURL));
+        if (service.runtimeDetail) destination.push(note(service.runtimeDetail));
+        const name = writable ? field("name", "Name", { value: service.name, required: true })
+            : values([["Name", service.name]]);
+        const details = settingsCard(isDatabase ? "Database details" : "Application details", "resource-details-section", name);
+        const access = settingsCard("Access", "resource-access-section", ...destination);
+        panel.replaceChildren(details, access);
+        if (!workerOnline) panel.append(note("Deployment workers are unavailable in this environment."));
         const operationId = query.get("operation");
         if (recordId.test(operationId)) {
             const { operation } = await read("/operations/" + operationId);
-            panel.append(title("Service action"), values([["Action", operation.kind], ["Status", operation.status]]),
-                button("Refresh status", () => void run(general)));
+            panel.append(settingsCard("Service action", "resource-operation-section",
+                values([["Action", operation.kind], ["Status", operation.status]]),
+                button("Refresh status", () => void run(general))));
         }
-        const config = service.configuration;
-        const settings = [field("name", "Service name", { value: service.name, required: true })];
-        const sourceKeys = [];
-        if (config.sourceType === "repository" && config.repository) sourceKeys.push(
-            ["repository", "Git repository"], ["branch", "Branch"], ["rootDirectory", "Root directory"],
-            ["buildCommand", "Build command"], ["startCommand", "Start command"],
-        );
-        if (config.sourceType === "image") sourceKeys.push(["image", "Container image"]);
-        if (service.kind === "static") sourceKeys.push(["publishDirectory", "Publish directory"]);
-        if (["web", "private"].includes(service.kind)) sourceKeys.push(["port", "Application port", "number"]);
-        if (service.kind === "cron") sourceKeys.push(["schedule", "Schedule"]);
-        for (const [key, label, type] of sourceKeys) settings.push(field(key, label, { value: config[key], type }));
-        panel.append(title("Configuration"), form(settings, "Save settings", ({ name, ...changes }) => {
+        if (!writable) return;
+        const buildFields = [];
+        const runtimeFields = [];
+        if (config.sourceType === "repository" && config.repository) {
+            buildFields.push(field("repository", "Git Repository", { value: config.repository }),
+                field("branch", "Branch", { value: config.branch }),
+                field("rootDirectory", "Base Directory", { value: config.rootDirectory }),
+                field("buildCommand", "Build Command", { value: config.buildCommand }),
+                field("startCommand", "Start Command", { value: config.startCommand }));
+        }
+        if (config.sourceType === "image") runtimeFields.push(field("image", "Docker Image", { value: config.image }));
+        if (service.kind === "static") buildFields.push(field("publishDirectory", "Publish Directory", { value: config.publishDirectory }));
+        if (["web", "private"].includes(service.kind)) runtimeFields.push(field("port", "Ports Exposes", { value: config.port, type: "number" }));
+        if (service.kind === "cron") runtimeFields.push(field("schedule", "Schedule", { value: config.schedule }));
+        const settings = [details, access];
+        if (buildFields.length) {
+            const fields = createElement("div", null, "grid gap-3 md:grid-cols-2");
+            fields.append(...buildFields);
+            settings.push(settingsCard("Build & deploy", "resource-build-section", fields));
+        }
+        if (runtimeFields.length) settings.push(settingsCard("Container", "resource-container-section", ...runtimeFields));
+        const editor = form(settings, "Save", ({ name, ...changes }) => {
             if ("port" in changes) changes.port = Number(changes.port);
             save("PATCH", "", { name: name.trim(), configuration: changes }, "Settings saved.", async () => {
                 ({ service } = await read(""));
-                select("name").textContent = service.name;
+                updateHeading();
                 await general();
             });
-        }));
+        });
+        editor.className = "application-settings-form flex flex-col gap-6";
+        const saveButton = editor.querySelector("button[type=submit]");
+        details.querySelector("header").append(saveButton);
+        panel.prepend(editor);
     }
 
     async function environment() {
@@ -431,6 +490,46 @@ function install(root) {
         ]), data.reason ?? "No runs yet."));
     }
 
+    function updateHeading() {
+        select("name").textContent = service.name;
+        breadcrumb.querySelector("[data-resource-crumb-name]").textContent = service.name;
+        const state = (service.displayStatus || service.status).replaceAll("_", " ");
+        const statuses = { ready: "Running", live: "Running", suspended: "Stopped", failed: "Failed", draft: "Not deployed" };
+        breadcrumb.querySelector("[data-resource-context]").textContent = statuses[state] || state[0].toUpperCase() + state.slice(1);
+        document.title = service.name + " | Openstead";
+        const color = ["ready", "live"].includes(state) ? "bg-emerald-500"
+            : ["failed", "unavailable"].includes(state) ? "bg-red-500" : "bg-neutral-400";
+        breadcrumb.querySelector("[data-resource-dot]").className = "size-1.5 rounded-full " + color;
+    }
+
+    function renderNavigation(tabs, active) {
+        const groups = [
+            ["Settings", ["general", "domains", "environment", "connections"]],
+            ["Observe & troubleshoot", ["logs", "deployments", "build-logs", "usage", "analytics"]],
+            ["Automation", ["runs", "backups"]],
+            ["Operations", ["compute"]],
+        ];
+        nav.replaceChildren();
+        for (const [name, entries] of groups) {
+            const keys = entries.filter(key => tabs.has(key));
+            if (!keys.length) continue;
+            const group = createElement("div", null, "grid gap-0.5 border-t border-neutral-200 py-2 first:border-t-0 dark:border-white/[0.06]");
+            group.setAttribute("role", "group");
+            group.setAttribute("aria-label", name);
+            for (const key of keys) {
+                const item = createElement("a", null, "menu-item" + (key === active ? " menu-item-active" : ""));
+                item.href = href(key);
+                const icon = root.querySelector(`[data-resource-icon="${key}"]`);
+                if (icon) item.append(icon.content.cloneNode(true));
+                item.append(createElement("span", tabs.get(key)[0], "menu-item-label"));
+                if (key === active) item.setAttribute("aria-current", "page");
+                group.append(item);
+            }
+            nav.append(group);
+        }
+        navWrap.hidden = false;
+    }
+
     async function load() {
         if (!recordId.test(workspaceId) || !recordId.test(serviceId)) {
             status.textContent = "Choose a service from Projects.";
@@ -451,17 +550,21 @@ function install(root) {
             workerOnline = capabilities.deployments && capabilities.workerOnline;
             signIn.hidden = true;
             const projectQuery = { workspace: workspaceId, ...(project && { project: project.id }) };
-            select("project").href = urlFor("/projects", projectQuery);
-            select("project").textContent = project?.name ?? "Projects";
-            select("name").textContent = service.name;
-            select("context").textContent = [env?.name, "Openstead Managed", service.displayStatus].filter(Boolean).join(" · ");
+            const projectBreadcrumb = breadcrumb.querySelector("[data-resource-project]");
+            projectBreadcrumb.href = urlFor("/projects", projectQuery);
+            projectBreadcrumb.textContent = project?.name ?? "Projects";
+            breadcrumb.querySelector("[data-resource-environment]").textContent = env?.name ?? "Unassigned";
+            breadcrumb.hidden = false;
+            updateHeading();
             const appURL = safeURL(service.url);
             if (appURL && website.has(service.kind)) {
-                select("url").href = appURL;
-                select("url").hidden = false;
+                toolbar.querySelector("[data-resource-url]").href = appURL;
+                toolbar.querySelector("[data-resource-links]").hidden = false;
             }
-            select("deploy").hidden = !writable || !workerOnline || service.archived;
-            select("deploy").textContent = service.deploymentId ? "Redeploy" : "Deploy";
+            toolbar.querySelector("[data-resource-deploy-actions]").hidden = !writable || service.archived;
+            deployButton.title = workerOnline ? "" : "Deployment workers are unavailable in this environment.";
+            toolbar.querySelector("[data-resource-deploy-label]").textContent = service.deploymentId ? "Redeploy" : "Deploy";
+            setupLifecycle();
             const tabs = new Map([
                 ["general", ["General", general]], ["environment", ["Environment Variables", environment]],
                 ["compute", ["Compute", compute]], ["usage", ["Usage", usage]],
@@ -479,19 +582,29 @@ function install(root) {
             if (["web", "private", "worker", "cron", "workflow"].includes(service.kind)) tabs.set("runs", ["Runs", runs]);
             const requested = query.get("tab");
             const active = tabs.has(requested) ? requested : releaseId ? "deployments" : "general";
-            select("nav").replaceChildren(...[...tabs].map(([key, [label]]) => {
-                const node = link(label, href(key));
-                if (key === active) {
-                    node.classList.add("button-highlighted");
-                    node.setAttribute("aria-current", "page");
-                }
-                return node;
-            }));
+            renderNavigation(tabs, active);
             select("layout").hidden = false;
             status.textContent = "";
             const [label, render] = tabs.get(active);
-            select("panel-title").textContent = label;
+            const panelTitle = select("panel-title");
+            panelTitle.textContent = label;
+            if (active === "general") {
+                select("panel-shell").classList.remove("application-settings-section");
+                panelTitle.parentElement.classList.add("sr-only");
+                panel.classList.remove("application-settings-section-body");
+            }
             await render();
+            if (active === "general") {
+                const children = createElement("div", null, "nav-children flex flex-col gap-0.5 py-1");
+                for (const card of panel.querySelectorAll("section[id]")) {
+                    const text = card.querySelector("h3").textContent;
+                    const anchor = createElement("a", null, "menu-subitem");
+                    anchor.href = "#" + card.id;
+                    anchor.append(createElement("span", text, "menu-item-label"));
+                    children.append(anchor);
+                }
+                nav.querySelector('[aria-current="page"]').after(children);
+            }
         } catch (error) {
             status.textContent = error.status === 401 ? "Sign in to continue." : "";
             if (error.status === 401) signIn.hidden = false;
@@ -508,7 +621,8 @@ function install(root) {
             await load();
         });
     });
-    select("deploy").addEventListener("click", () => void run(async () => {
+    deployButton.addEventListener("click", () => void run(async () => {
+        if (!workerOnline || !writable || service.archived) return;
         deployKey ??= crypto.randomUUID();
         const { deployment } = await post(path + "/deploys", {}, deployKey);
         location.assign(href("deployments", { deployment: deployment.id }));

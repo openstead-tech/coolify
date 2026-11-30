@@ -62,21 +62,33 @@ function install(root) {
     let createAttempt;
 
     function serviceRows(services) {
-        const rows = element("ul", "", "divide-y divide-neutral-200 dark:divide-white/10");
+        const rows = element("ul", "", "overflow-hidden rounded-xl border border-neutral-200 bg-white dark:border-white/10 dark:bg-white/[0.05]");
         for (const service of services) {
-            const row = element("li", "", "flex flex-wrap items-center justify-between gap-2 py-2");
-            const info = element("div");
+            const row = element("li", "", "group relative flex min-h-14 flex-wrap items-center justify-between gap-2 border-b border-neutral-200 px-4 py-2.5 last:border-b-0 hover:bg-neutral-50 dark:border-white/[0.07] dark:hover:bg-white/[0.025]");
+            const params = new URLSearchParams({ step: "openstead-service", workspace: overview.selected, service: service.id });
+            const path = "/onboarding?" + params;
+            const info = element("div", "", "min-w-0");
             const type = overview.catalog.serviceTypes.find(({ id }) => id === service.kind)?.name ?? service.kind;
             const state = (service.displayStatus || service.status).replaceAll("_", " ");
-            info.append(element("p", service.name, "break-all font-medium"),
-                element("p", `${type} · ${state}`, "text-sm text-neutral-500 dark:text-fg-dim"));
-            row.append(info);
-            const actions = element("div", "", "flex flex-wrap gap-2");
+            const resourceLink = link("", path, "absolute inset-0 rounded-lg");
+            resourceLink.setAttribute("aria-label", "Open " + service.name);
+            row.append(resourceLink);
+            info.append(element("p", service.name, "truncate text-[13px] font-semibold text-black group-hover:underline dark:text-fg"),
+                element("p", type, "text-[11px] text-neutral-500 dark:text-fg-faint"));
+            const meta = element("div", "", "flex min-w-0 flex-wrap items-center gap-3 text-xs");
+            const status = element("span", "", "inline-flex items-center gap-1.5");
+            status.append(element("span", "", "size-1.5 rounded-full " +
+                (["ready", "live"].includes(state) ? "bg-emerald-500" : state === "failed" ? "bg-red-500" : "bg-neutral-400")),
+                element("span", state, "capitalize"));
+            meta.append(status);
             const url = httpLink(service.url);
-            if (url) actions.append(link("Open app", url));
-            const params = new URLSearchParams({ step: "openstead-service", workspace: overview.selected, service: service.id });
-            actions.append(link("Open service", "/onboarding?" + params));
-            if (actions.children.length) row.append(actions);
+            if (url) {
+                const domain = link(new URL(url).host, url, "relative z-10 truncate text-neutral-500 hover:underline dark:text-fg-dim");
+                domain.target = "_blank";
+                domain.rel = "noopener noreferrer";
+                meta.append(domain);
+            }
+            row.append(info, meta);
             rows.append(row);
         }
         return rows;
