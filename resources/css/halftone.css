@@ -1,0 +1,76 @@
+/* The artwork sits behind the native cards and canvas grid. */
+.auth-shell,
+.app-main:not(.app-main-full) {
+    position: relative;
+    isolation: isolate;
+}
+
+.auth-shell::before,
+.app-main.openstead-dashboard-backdrop::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    pointer-events: none;
+    background: url("/images/openstead-coast-halftone.webp") center bottom / cover no-repeat;
+    mix-blend-mode: multiply;
+}
+
+.auth-shell::before {
+    inset: 0;
+    opacity: 0.48;
+}
+
+.app-main.openstead-dashboard-backdrop::after {
+    inset: auto 0 0;
+    height: min(32rem, 55vh);
+    opacity: 0.2;
+    mask-image: linear-gradient(transparent, #000 38%);
+}
+
+.dark .auth-shell::before,
+.dark .app-main.openstead-dashboard-backdrop::after {
+    filter: invert(1);
+    mix-blend-mode: screen;
+}
+
+.dark .auth-shell::before {
+    opacity: 0.36;
+}
+
+.dark .app-main.openstead-dashboard-backdrop::after {
+    opacity: 0.18;
+}
+
+.app-main:not(.app-main-full)::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    pointer-events: none;
+    inset: 0 0 auto auto;
+    width: min(100%, 62rem);
+    height: 27rem;
+    background-image: radial-gradient(circle, currentColor 1px, transparent 1.4px);
+    background-size: 7px 7px;
+    mask-image: radial-gradient(ellipse at 100% 0%, #000, transparent 70%);
+    opacity: 0.15;
+}
+
+@media (max-width: 640px) {
+    .auth-shell::before {
+        background-position: 30% bottom;
+        opacity: 0.4;
+    }
+
+    .app-main:not(.app-main-full)::before {
+        height: 17rem;
+        opacity: 0.1;
+    }
+}
+
+@media (forced-colors: active), print {
+    .auth-shell::before,
+    .app-main:not(.app-main-full)::before,
+    .app-main.openstead-dashboard-backdrop::after {
+        display: none;
+    }
+}
