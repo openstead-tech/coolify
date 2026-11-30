@@ -48,7 +48,7 @@ export function watchDeployment(panel, { workspaceId, serviceId, deploymentId, r
                 }
             }
 
-            const query = new URLSearchParams({ deployment: deploymentId, limit: "100" });
+            const query = new URLSearchParams({ deployment: deploymentId, limit: "100", hours: "720" });
             if (cursor != null) query.set("after", cursor);
             const batch = await request(path + "/logs?" + query);
             if (batch.items.length) {
@@ -80,6 +80,6 @@ export function watchDeployment(panel, { workspaceId, serviceId, deploymentId, r
         void refresh();
     });
     panel.hidden = false;
-    panel.querySelector("h2").focus();
+    panel.querySelector('[tabindex="-1"]')?.focus();
     void refresh();
 }

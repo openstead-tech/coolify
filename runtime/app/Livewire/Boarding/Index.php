@@ -8,7 +8,7 @@ class Index extends Component
 {
     public function mount()
     {
-        if (request()->query('step') !== 'openstead-deploy') {
+        if (! in_array(request()->query('step'), ['openstead-deploy', 'openstead-service'], true)) {
             return redirect()->route('dashboard');
         }
     }

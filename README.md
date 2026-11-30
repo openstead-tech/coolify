@@ -31,6 +31,26 @@ A customer-facing deployment must also restrict native Livewire actions and keep
 
 For a connected preview, route the same-origin `/openstead-api/api/…` prefix to the Openstead API with `/openstead-api` stripped. The managed onboarding calls `/api/bootstrap`, `/api/auth/browser/v1/auth/login`, `/api/v1/console`, `/api/v1/catalog`, and the workspace project, service, and read-only billing collections. Configure the preview origin in Django's trusted CSRF origins and use distinct session and CSRF cookie names for the preview. Deployment availability comes from the Openstead catalog. The gateway must forward workspace service detail (`/services/<service>`), deployment creation and status (`/services/<service>/deploys` and `/services/<service>/deploys/<deployment>`), and deployment logs (`/services/<service>/logs`). Openstead queues deployments through its existing worker. The dashboard tracks the selected deployment and shows its application URL after the release is live. Saving a draft never allocates a server.
 
+### Service console API routes
+
+The service console opens both new and existing Openstead service records. The V3 gateway also forwards these workspace-scoped paths under `/openstead-api/api/v1/workspaces/<workspace>`. Django remains responsible for authentication, workspace membership, protected-environment permissions, and entitlement checks.
+
+| Route relative to workspace | Methods used |
+| --- | --- |
+| `/usage` | GET |
+| `/services/<service>` | GET, PATCH |
+| `/services/<service>/variables` | GET, POST |
+| `/services/<service>/variables/<variable>` and its `/reveal` endpoint | PATCH, DELETE, and POST to reveal |
+| `/services/<service>/analytics` | GET, PATCH |
+| `/services/<service>/{logs,metrics,compute-options,runs}` | GET |
+| `/services/<service>/deploys` and `/deploys/<deployment>` under the same service | GET, POST on the collection |
+| `/services/<service>/domains` and `/domains/<domain>/verify` under the same service | GET, POST on the collection, POST to verify |
+| `/services/<service>/connections` and `/connections/reveal` under the same service | GET, POST to reveal |
+| `/services/<service>/backups` | GET, POST |
+| `/services/<service>/actions` and `/operations/<operation>` under the same service | POST and GET, respectively |
+
+Forward the public analytics script and event endpoints at `/api/traffic/script.js` and `/api/traffic/event` to Django as well so sites can use the collection settings shown in the console. Keep the returned analytics script URL reachable from the site. The preview displays historical measurements and logs from its API database even when no worker is available. Live deployment and infrastructure actions still require the Openstead worker and a registered runtime host.
+
 [PipeOps pricing](https://pipeops.io/pricing) is the V3 reference for explaining base plan allowances, managed usage, and cost estimates. Stripe and the Openstead backend remain the source for the current plan and prices.
 
 ### GitHub App imports

@@ -17,10 +17,14 @@ export async function request(path, options) {
     return body;
 }
 
-export async function post(path, payload, requestId) {
+export function post(path, payload, requestId) {
+    return mutate("POST", path, payload, requestId);
+}
+
+export async function mutate(method, path, payload = {}, requestId) {
     const { csrfToken } = await request("/api/bootstrap");
     return request(path, {
-        method: "POST",
+        method,
         headers: {
             "Content-Type": "application/json",
             "X-CSRFToken": csrfToken,

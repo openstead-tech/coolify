@@ -103,12 +103,6 @@
             </div>
             <div class="application-settings-section-body">
                 <p data-openstead-managed-status role="status" class="text-sm"></p>
-                <dl data-openstead-service-summary class="mt-4 grid gap-3 rounded-lg border border-neutral-200 p-3 sm:grid-cols-2 dark:border-white/10" hidden>
-                    <div><dt class="text-sm text-neutral-500">Destination</dt><dd>Openstead Managed</dd></div>
-                    <div><dt class="text-sm text-neutral-500">Status</dt><dd data-service-summary-status></dd></div>
-                    <div data-service-summary-source-row hidden><dt class="text-sm text-neutral-500">Source</dt><dd data-service-summary-source class="break-all"></dd></div>
-                    <div data-service-summary-branch-row hidden><dt class="text-sm text-neutral-500">Branch</dt><dd data-service-summary-branch></dd></div>
-                </dl>
                 <button data-openstead-managed-retry type="button" class="button mt-3" hidden>Retry loading</button>
                 <form data-openstead-managed-login class="mt-4 space-y-3" hidden>
                     <label class="block">Openstead email<input class="input w-full" name="email" type="email" autocomplete="username" required></label>
@@ -224,18 +218,6 @@
                     </div>
                 </form>
                 <p data-openstead-managed-error role="alert" tabindex="-1" class="mt-3 text-sm text-error" hidden></p>
-                <button data-openstead-deploy-draft class="button button-highlighted mt-3" type="button" hidden>Deploy</button>
-                <section data-openstead-deployment-progress class="mt-4 space-y-3" aria-labelledby="openstead-deployment-heading" hidden>
-                    <h2 id="openstead-deployment-heading" tabindex="-1" class="text-base font-semibold">Deployment progress</h2>
-                    <p data-deployment-state role="status" class="text-sm font-semibold">Loading deployment…</p>
-                    <p data-deployment-detail class="text-sm"></p>
-                    <h3 id="openstead-deployment-logs-heading" class="text-sm font-semibold">Deployment logs</h3>
-                    <pre data-deployment-logs tabindex="0" aria-labelledby="openstead-deployment-logs-heading" class="max-h-96 overflow-auto whitespace-pre-wrap break-all rounded-lg border border-neutral-200 p-3 text-sm dark:border-white/[0.08]">No logs yet.</pre>
-                    <p data-deployment-refresh-error role="status" class="text-sm text-error"></p>
-                    <button data-deployment-retry type="button" class="button" hidden>Retry status</button>
-                    <a data-deployment-open class="button button-highlighted" target="_blank" rel="noopener noreferrer" hidden>Open app</a>
-                </section>
-                <a data-openstead-managed-finished data-openstead-resource-link class="button mt-3" href="{{ $deployments }}" hidden>Create another resource</a>
             </div>
         </section>
     @endif

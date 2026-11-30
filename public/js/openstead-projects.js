@@ -1,6 +1,5 @@
 import { post, recordId, request } from "./openstead-api.js";
 
-const managedKinds = new Set(["web", "static", "private", "worker", "cron", "postgres", "mysql", "redis"]);
 const panelClass = "rounded-xl border border-neutral-200 dark:border-white/10";
 
 function element(tag, text, className) {
@@ -75,12 +74,8 @@ function install(root) {
             const actions = element("div", "", "flex flex-wrap gap-2");
             const url = httpLink(service.url);
             if (url) actions.append(link("Open app", url));
-            if (managedKinds.has(service.kind) && (service.deploymentId ||
-                (service.status === "draft" && overview.workspace.role !== "viewer"))) {
-                const params = { workspace: overview.selected, resource: service.kind, service: service.id };
-                if (service.deploymentId) params.deployment = service.deploymentId;
-                actions.append(link(service.deploymentId ? "View deployment" : "Open draft", deploymentLink(params)));
-            }
+            const params = new URLSearchParams({ step: "openstead-service", workspace: overview.selected, service: service.id });
+            actions.append(link("Open service", "/onboarding?" + params));
             if (actions.children.length) row.append(actions);
             rows.append(row);
         }

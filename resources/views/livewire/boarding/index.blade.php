@@ -3,5 +3,9 @@
 @endassets
 <x-slot:title>New project | Openstead</x-slot>
 <section class="application-settings-form flex w-full justify-center py-6">
-    <x-openstead-deployments />
+    @if (request()->query('step') === 'openstead-service' || request()->query('service'))
+        <x-openstead-service />
+    @else
+        <x-openstead-deployments />
+    @endif
 </section>
