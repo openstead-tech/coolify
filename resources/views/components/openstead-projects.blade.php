@@ -10,9 +10,9 @@
         @else
             <h1 id="openstead-projects-title">Projects</h1>
         @endif
+        <a data-project-back href="{{ route('project.index') }}" class="button" hidden>All projects</a>
         <div data-project-actions class="flex flex-wrap gap-2" hidden>
-            <a data-project-import class="button" href="{{ route('onboarding', ['step' => 'openstead-deploy', 'resource' => 'web']) }}">Import a repository</a>
-            <button data-project-new type="button" class="button button-highlighted">New project</button>
+            <button data-project-new type="button" aria-haspopup="dialog" class="button button-highlighted">New project</button>
         </div>
     </header>
 
@@ -31,14 +31,23 @@
         <label class="block">Search projects and services<input data-project-search class="input" type="search"></label>
     </div>
 
-    <form data-project-create class="max-w-lg space-y-3 rounded-xl border border-neutral-200 p-4 dark:border-white/10" hidden>
-        <label class="block">Project name<input class="input w-full" name="name" maxlength="80" required></label>
-        <label class="block">Description <span class="text-neutral-500">(optional)</span><textarea class="input w-full" name="description" maxlength="500" rows="2"></textarea></label>
-        <div class="flex gap-2">
-            <button class="button button-highlighted" type="submit">Create project</button>
+    <dialog data-project-dialog aria-labelledby="new-project-title" class="m-auto w-[min(36rem,calc(100%_-_2rem))] rounded-xl border border-neutral-200 bg-white p-5 text-black shadow-xl backdrop:bg-black/40 dark:border-white/10 dark:bg-panel dark:text-fg">
+        <header class="mb-4 flex items-center justify-between gap-3">
+            <h2 id="new-project-title" class="text-lg font-semibold">New Project</h2>
             <button data-project-cancel class="button" type="button">Cancel</button>
-        </div>
-    </form>
+        </header>
+        <form data-project-create class="space-y-4">
+            <div class="grid gap-4 sm:grid-cols-2">
+                <label class="block">Name<input class="input w-full" name="name" maxlength="80" placeholder="Your project name" required autofocus></label>
+                <label class="block">Description<input class="input w-full" name="description" maxlength="500" placeholder="A short project description"></label>
+            </div>
+            <p class="rounded-lg border border-neutral-200 px-3 py-2 text-sm text-neutral-500 dark:border-white/10 dark:text-fg-dim">A Production environment will be created automatically.</p>
+            <p data-project-create-error role="alert" class="text-sm text-error" hidden></p>
+            <footer class="flex justify-end border-t border-neutral-200 pt-4 dark:border-white/10">
+                <button class="button button-highlighted" type="submit">Create project</button>
+            </footer>
+        </form>
+    </dialog>
 
     <div data-project-list class="space-y-3"></div>
 </section>

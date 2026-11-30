@@ -1,4 +1,4 @@
-export function githubPicker(root, { request, post, kind, onChange, onSelect }) {
+export function githubPicker(root, { request, post, kind, onChange, onSelect, beforeConnect }) {
     const field = name => root.querySelector(`[data-github-${name}]`);
     const status = field("status");
     const connect = field("connect");
@@ -142,6 +142,7 @@ export function githubPicker(root, { request, post, kind, onChange, onSelect }) 
                     redirect.pathname === "/login/oauth/authorize")) {
                 throw new Error("Openstead returned an invalid GitHub authorization link.");
             }
+            beforeConnect(workspace);
             location.assign(redirect.href);
         } catch (error) {
             failure(error);

@@ -27,49 +27,88 @@
     $requestedProject = request()->query('project');
     $projectQuery = is_string($requestedProject) && \Illuminate\Support\Str::isUuid($requestedProject)
         ? ['project' => $requestedProject] : [];
-    $deployments = route('onboarding', ['step' => 'openstead-deploy'] + $workspaceQuery + $projectQuery);
+    $requestedEnvironment = request()->query('environment');
+    $environmentQuery = is_string($requestedEnvironment) && \Illuminate\Support\Str::isUuid($requestedEnvironment)
+        ? ['environment' => $requestedEnvironment] : [];
+    $contextQuery = $workspaceQuery + $projectQuery + $environmentQuery;
+    $deployments = route('onboarding', ['step' => 'openstead-deploy'] + $contextQuery);
+    $applicationSources = [
+        ['Public Repository', 'Deploy a public Git repository.', 'repository', 'sources'],
+        ['Private Repository (GitHub App)', 'Import a repository from your connected GitHub account.', 'github', 'sources'],
+        ['Docker Image', 'Deploy an existing container image.', 'image', 'layers'],
+    ];
 @endphp
 
-<div class="application-settings-form w-full max-w-3xl">
+<div class="application-settings-form w-full">
     <nav aria-label="Deployment navigation" class="mb-4 flex flex-wrap items-center gap-2 text-sm">
-        <a class="button" href="{{ route('dashboard') }}">Dashboard</a>
+        <a class="button" href="{{ route('project.index', $workspaceQuery + $projectQuery) }}" data-openstead-project-link>Back to project</a>
         @if ($kind)
-            <a class="button" href="{{ $deployments }}" data-openstead-resource-link>New resource</a>
-        @else
-            <a class="button" href="{{ route('onboarding', ['step' => 'openstead-deploy', 'resource' => 'web'] + $workspaceQuery) }}">Import a repository</a>
+            <a class="button" href="{{ $deployments }}" data-openstead-resource-link>Choose a resource</a>
         @endif
     </nav>
     @if (!$kind)
-        <div class="mb-6">
-            <h1>New resource</h1>
-            <p class="mt-1 text-sm text-neutral-500 dark:text-fg-dim">Choose what to deploy on Openstead Managed.</p>
-        </div>
-        <div class="space-y-6">
+        <div x-data="{ search: '', grid: true }" class="space-y-6">
+            <x-application.settings-section title="Choose a resource" flush>
+                <div class="flex flex-wrap items-center justify-between gap-3 p-4">
+                    <label class="relative block w-full sm:max-w-sm">
+                        <span class="sr-only">Search resources</span>
+                        <x-reicon name="search" class="pointer-events-none absolute top-2.5 left-2.5 size-4 text-neutral-400" />
+                        <input x-model="search" type="search" class="input w-full pl-8!" placeholder="Search resources">
+                    </label>
+                    <div class="view-toggle">
+                        <button type="button" class="button" :aria-pressed="grid" @click="grid = true">Grid</button>
+                        <button type="button" class="button" :aria-pressed="!grid" @click="grid = false">List</button>
+                    </div>
+                </div>
+            </x-application.settings-section>
             @foreach ($groups as $label => $resources)
-                <section aria-label="{{ $label }}">
-                    <h2 class="mb-3 text-base font-semibold">{{ $label }}</h2>
-                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                        @foreach ($resources as $id => [$name, $description])
-                            <a class="rounded-xl border border-neutral-200 bg-white p-4 shadow-sm transition-colors hover:border-coollabs dark:border-white/[0.08] dark:bg-panel"
-                                href="{{ route('onboarding', ['step' => 'openstead-deploy', 'resource' => $id] + $workspaceQuery + $projectQuery) }}">
-                                <span class="block text-sm font-semibold">{{ $name }}</span>
-                                <span class="mt-1 block text-sm text-neutral-500 dark:text-fg-dim">{{ $description }}</span>
+                @php
+                    $items = [];
+                    foreach ($resources as $id => [$name, $description]) {
+                        if ($id === 'web') {
+                            foreach ($applicationSources as [$optionName, $optionDescription, $source, $icon]) {
+                                $items[] = [$id, $optionName, $optionDescription, $source, $icon];
+                            }
+                        } else {
+                            $items[] = [$id, $name, $description, null, $label === 'Databases' ? 'database' : 'layers'];
+                        }
+                    }
+                    $searchItems = array_map(fn ($item) => strtolower($item[1].' '.$item[2]), $items);
+                @endphp
+                <x-application.settings-section :title="$label" flush>
+                    <div class="grid gap-3 p-4" :class="grid ? 'sm:grid-cols-2 xl:grid-cols-3' : 'grid-cols-1'">
+                        @foreach ($items as [$id, $name, $description, $source, $icon])
+                            <a x-show="@js(strtolower($name.' '.$description)).includes(search.trim().toLowerCase())"
+                                class="flex items-start gap-3 rounded-lg border border-neutral-200 p-3 hover:border-coollabs dark:border-white/10"
+                                href="{{ route('onboarding', ['step' => 'openstead-deploy', 'resource' => $id] + ($source ? ['source' => $source] : []) + $contextQuery) }}">
+                                <x-reicon :name="$icon" class="mt-0.5 size-4 shrink-0" />
+                                <span>
+                                    <span class="block text-sm font-semibold">{{ $name }}</span>
+                                    <span class="mt-1 block text-sm text-neutral-500 dark:text-fg-dim">{{ $description }}</span>
+                                </span>
                             </a>
                         @endforeach
+                        <p x-show="search.trim() && !@js($searchItems).some(text => text.includes(search.trim().toLowerCase()))" class="text-sm text-neutral-500">No matching resources.</p>
                     </div>
-                </section>
+                </x-application.settings-section>
             @endforeach
         </div>
     @else
         <section class="application-settings-section" data-openstead-managed data-resource-kind="{{ $kind }}" wire:ignore>
             <div class="application-settings-section-header">
                 <div>
-                    <h1 data-openstead-heading tabindex="-1">{{ $kind === 'web' ? 'Import a repository' : $kinds[$kind][0] }}</h1>
-                    <p>{{ $kind === 'web' ? 'Deploy your project on Openstead Managed.' : $kinds[$kind][1] }}</p>
+                    <h1 data-openstead-heading tabindex="-1">{{ $kind === 'web' ? 'New application' : 'New '.$kinds[$kind][0] }}</h1>
+                    <p>Openstead Managed</p>
                 </div>
             </div>
             <div class="application-settings-section-body">
                 <p data-openstead-managed-status role="status" class="text-sm"></p>
+                <dl data-openstead-service-summary class="mt-4 grid gap-3 rounded-lg border border-neutral-200 p-3 sm:grid-cols-2 dark:border-white/10" hidden>
+                    <div><dt class="text-sm text-neutral-500">Destination</dt><dd>Openstead Managed</dd></div>
+                    <div><dt class="text-sm text-neutral-500">Status</dt><dd data-service-summary-status></dd></div>
+                    <div data-service-summary-source-row hidden><dt class="text-sm text-neutral-500">Source</dt><dd data-service-summary-source class="break-all"></dd></div>
+                    <div data-service-summary-branch-row hidden><dt class="text-sm text-neutral-500">Branch</dt><dd data-service-summary-branch></dd></div>
+                </dl>
                 <button data-openstead-managed-retry type="button" class="button mt-3" hidden>Retry loading</button>
                 <form data-openstead-managed-login class="mt-4 space-y-3" hidden>
                     <label class="block">Openstead email<input class="input w-full" name="email" type="email" autocomplete="username" required></label>
@@ -77,8 +116,10 @@
                     <button class="button button-highlighted" type="submit">Sign in to Openstead</button>
                 </form>
                 <form data-openstead-managed-create class="mt-4 space-y-4" hidden>
-                    <div data-openstead-workspace class="flex flex-wrap items-center gap-2 text-sm">
-                        <label>Workspace <select class="input" name="workspace" required></select></label>
+                    <div class="grid gap-3 sm:grid-cols-3">
+                        <label data-openstead-workspace>Workspace<select class="input w-full" name="workspace" required></select></label>
+                        <label>Project<select class="input w-full" name="project" required></select></label>
+                        <label>Environment<select class="input w-full" name="environment" required></select></label>
                     </div>
                     <div data-openstead-source class="space-y-4">
                         @if ($hasSource)
@@ -98,8 +139,8 @@
                                         </div>
                                     </div>
                                 </div>
-                                <details class="space-y-2">
-                                    <summary class="cursor-pointer text-sm font-semibold">Other sources</summary>
+                                <details data-openstead-other-sources class="space-y-2">
+                                    <summary class="cursor-pointer text-sm font-semibold">Source type</summary>
                                     <label class="block">
                                         Source
                                         <select class="input w-full" name="sourceType">
@@ -163,9 +204,6 @@
                             @if ($kind === 'web')
                                 <label class="block" data-openstead-capacity hidden>Runtime size<select class="input w-full" name="plan" disabled></select></label>
                             @endif
-                            <label class="block">Project<select class="input w-full" name="project" required></select></label>
-                            <label class="block" data-new-project>New project name<input class="input w-full" name="projectName" maxlength="80" placeholder="Defaults to the service name"></label>
-                            <label class="block" data-environment hidden>Environment<select class="input w-full" name="environment"></select></label>
                             @if ($hasSource)
                                 <label class="block" data-git-setting>Root directory<input class="input w-full" name="rootDirectory" placeholder="Repository root"></label>
                                 <label class="block" data-git-setting>Build command<input class="input w-full" name="buildCommand" placeholder="Use the detected build command"></label>
@@ -181,13 +219,12 @@
                         </details>
                         <p data-openstead-price role="status" class="text-sm"></p>
                         <div class="flex flex-wrap gap-2">
-                            <button class="button button-highlighted" type="submit" name="intent" value="deploy" hidden>Deploy</button>
-                            <button class="button" type="submit" name="intent" value="save">Save draft</button>
+                            <button class="button button-highlighted" type="submit" name="intent" value="save">Create resource</button>
                         </div>
                     </div>
                 </form>
                 <p data-openstead-managed-error role="alert" tabindex="-1" class="mt-3 text-sm text-error" hidden></p>
-                <button data-openstead-deploy-draft class="button button-highlighted mt-3" type="button" hidden>Deploy draft</button>
+                <button data-openstead-deploy-draft class="button button-highlighted mt-3" type="button" hidden>Deploy</button>
                 <section data-openstead-deployment-progress class="mt-4 space-y-3" aria-labelledby="openstead-deployment-heading" hidden>
                     <h2 id="openstead-deployment-heading" tabindex="-1" class="text-base font-semibold">Deployment progress</h2>
                     <p data-deployment-state role="status" class="text-sm font-semibold">Loading deployment…</p>

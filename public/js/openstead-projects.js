@@ -50,8 +50,13 @@ function install(root) {
     const search = find("search");
     const login = find("login");
     const create = find("create");
+    const dialog = find("dialog");
+    const createError = find("create-error");
     const newProject = find("new");
-    const initialWorkspace = new URLSearchParams(location.search).get("workspace");
+    const queryContext = new URLSearchParams(location.search);
+    const initialWorkspace = queryContext.get("workspace");
+    const projectContext = queryContext.get("project");
+    const projectURL = id => "/projects?" + new URLSearchParams({ workspace: overview.selected, ...(id && { project: id }) });
     let requestedWorkspace = recordId.test(initialWorkspace) ? initialWorkspace : "";
     let overview;
     let busy = false;
@@ -84,9 +89,6 @@ function install(root) {
 
     function groupBody(group, services) {
         const body = element("div", "", "space-y-3 border-t border-neutral-200 px-4 py-3 dark:border-white/10");
-        if (overview.workspace.role !== "viewer" && group.project) {
-            body.append(link("Add resource", deploymentLink({ workspace: overview.selected, project: group.project.id })));
-        }
         const environments = group.project?.environments ?? [];
         const byEnvironment = new Map(environments.map(({ id }) => [id, []]));
         const withoutEnvironment = [];
@@ -95,14 +97,21 @@ function install(root) {
         }
         for (const env of environments) {
             const entries = byEnvironment.get(env.id);
-            if (!entries.length) continue;
-            body.append(element("h3", env.name, "text-sm font-semibold"), serviceRows(entries));
+            const header = element("header", "", "flex flex-wrap items-center justify-between gap-2");
+            header.append(element("h3", env.name, "text-sm font-semibold"));
+            if (overview.workspace.role !== "viewer" && (!env.protected || ["owner", "admin"].includes(overview.workspace.role))) {
+                header.append(link("New Resource", deploymentLink({
+                    workspace: overview.selected, project: group.project.id, environment: env.id,
+                }), "button button-highlighted"));
+            }
+            body.append(header, entries.length ? serviceRows(entries)
+                : element("p", "No resources yet.", "text-sm text-neutral-500"));
         }
         if (withoutEnvironment.length) {
             if (group.project) body.append(element("h3", "No environment", "text-sm font-semibold"));
             body.append(serviceRows(withoutEnvironment));
         }
-        if (!services.length) body.append(element("p", "No services in this project.", "text-sm text-neutral-500"));
+        if (!services.length && !environments.length) body.append(element("p", "No resources yet.", "text-sm text-neutral-500"));
         return body;
     }
 
@@ -111,6 +120,20 @@ function install(root) {
         list.replaceChildren();
         const query = search.value.trim().toLowerCase();
         const { groups, unassigned } = groupProjects(overview.projects, overview.services);
+        if (projectContext) {
+            const group = groups.find(({ project }) => project.id === projectContext);
+            const heading = root.querySelector("h1");
+            if (!group) {
+                if (heading) heading.textContent = "Project unavailable";
+                list.append(element("p", "This project is unavailable in the selected workspace."));
+                return;
+            }
+            if (heading) heading.textContent = group.project.name;
+            if (group.project.description) list.append(element("p", group.project.description, "text-sm text-neutral-500"));
+            const services = group.services.filter(service => service.name.toLowerCase().includes(query));
+            list.append(groupBody(group, services));
+            return;
+        }
         if (unassigned.length) groups.push({ project: null, services: unassigned });
         for (const group of groups) {
             const project = group.project;
@@ -129,6 +152,7 @@ function install(root) {
                 `${services.length} ${services.length === 1 ? "service" : "services"}`,
                 "ml-2 text-sm font-normal text-neutral-500 dark:text-fg-dim"));
             const body = groupBody(group, services);
+            if (project) body.prepend(link("Open project", projectURL(id)));
             if (project?.description) body.prepend(element("p", project.description, "text-sm text-neutral-500"));
             detail.append(summary, body);
             list.append(detail);
@@ -143,7 +167,7 @@ function install(root) {
         retry.hidden = true;
         login.hidden = true;
         find("toolbar").hidden = find("actions").hidden = true;
-        create.hidden = true;
+        if (dialog.open) dialog.close();
         list.replaceChildren();
         try {
             const query = new URLSearchParams({ mode: "overview", strict: "1" });
@@ -160,9 +184,12 @@ function install(root) {
                 return;
             }
             status.textContent = "";
-            find("import").href = deploymentLink({ resource: "web", workspace: overview.selected });
-            find("actions").hidden = overview.workspace.role === "viewer";
+            const back = find("back");
+            back.href = projectURL();
+            back.hidden = !projectContext;
+            find("actions").hidden = !!projectContext || overview.workspace.role === "viewer";
             render();
+            if (queryContext.get("create") === "project" && !find("actions").hidden) dialog.showModal();
         } catch (failure) {
             status.textContent = failure.status === 401 ? "Sign in to your Openstead workspace." : "";
             login.hidden = failure.status !== 401;
@@ -176,7 +203,7 @@ function install(root) {
     async function run(callback) {
         if (busy) return;
         busy = true;
-        error.hidden = true;
+        error.hidden = createError.hidden = true;
         root.setAttribute("aria-busy", "true");
         workspace.disabled = true;
         login.inert = create.inert = true;
@@ -184,8 +211,9 @@ function install(root) {
         try {
             await callback();
         } catch (failure) {
-            error.textContent = failure.message;
-            error.hidden = false;
+            const output = dialog.open ? createError : error;
+            output.textContent = failure.message;
+            output.hidden = false;
         } finally {
             busy = false;
             root.removeAttribute("aria-busy");
@@ -200,6 +228,11 @@ function install(root) {
     workspace.addEventListener("change", () => {
         const url = new URL(location.href);
         url.searchParams.set("workspace", workspace.value);
+        if (projectContext) {
+            url.searchParams.delete("project");
+            location.assign(url);
+            return;
+        }
         history.replaceState(history.state, "", url);
         search.value = "";
         createAttempt = null;
@@ -215,14 +248,12 @@ function install(root) {
         });
     });
     newProject.addEventListener("click", () => {
-        create.hidden = false;
-        create.elements.name.focus();
+        createError.hidden = true;
+        dialog.showModal();
     });
-    find("cancel").addEventListener("click", () => {
-        create.reset();
-        create.hidden = true;
-        newProject.focus();
-    });
+    find("cancel").addEventListener("click", () => { if (!busy) dialog.close(); });
+    dialog.addEventListener("cancel", event => { if (busy) event.preventDefault(); });
+    dialog.addEventListener("close", () => create.reset());
     create.addEventListener("submit", event => {
         event.preventDefault();
         const payload = { name: create.elements.name.value.trim(), description: create.elements.description.value.trim() };
@@ -230,14 +261,7 @@ function install(root) {
         if (createAttempt?.key !== key) createAttempt = { key, id: crypto.randomUUID() };
         void run(async () => {
             const { project } = await post(`/api/v1/workspaces/${overview.selected}/projects`, payload, createAttempt.id);
-            const projects = overview.projects.filter(item => item.id !== project.id);
-            overview.projects = [...projects, project].sort((a, b) => a.name.localeCompare(b.name));
-            create.reset();
-            create.hidden = true;
-            createAttempt = null;
-            search.value = "";
-            render(project.id);
-            status.textContent = `Created ${project.name}.`;
+            location.assign(projectURL(project.id));
         });
     });
     void run(() => load());

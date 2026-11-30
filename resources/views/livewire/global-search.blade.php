@@ -376,7 +376,7 @@
                     // Close search modal first
                     this.closeModal();
                     if (value === 'project') {
-                        window.location.href = @js(route('onboarding', ['step' => 'openstead-deploy', 'resource' => 'web']));
+                        window.location.href = @js(route('project.index', ['create' => 'project']));
                         return;
                     }
                     // Open the specific resource modal after a short delay

@@ -17,7 +17,7 @@ Copy `runtime/app/` into the Coolify shell's `app/` directory at build or startu
 
 ## Managed placement in V3
 
-Registration lands on the dashboard. **New project** opens the repository picker in the selected workspace. Importing a repository opens one configuration screen with the suggested name and default branch. Managed deployment uses automatic placement by default. Region, build overrides, runtime size, and existing project selection are under Advanced settings. Environment variables are submitted with the service configuration using the Openstead API. Databases, workers, and other service types start from New resource.
+Registration lands on the dashboard. Create a project from Projects or the dashboard, then use New Resource in its environment. The catalog leads to configuration for the selected application, database, or worker. Creating a resource saves its configuration. Deploy starts the saved resource through the existing Openstead queue. Region defaults to automatic placement on Openstead Managed.
 
 Customer-facing V3 routes should expose Openstead Managed only. Keep the Coolify fleet, SSH, terminal, and cloud credentials routes off the customer-facing gateway, and route native resource creation links into the managed catalog. Fleet administration belongs on its operator surface. Apply equivalent restrictions to both the standard web routes and the native API. For the local Nginx gateway, add this location above the Coolify fallback:
 
