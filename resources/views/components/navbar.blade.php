@@ -115,6 +115,7 @@
                     ? ['workspace' => $requestedWorkspace] : [];
                 $opensteadPage = fn (string $tab) => route('onboarding', ['step' => 'openstead-workspace', 'tab' => $tab] + $workspaceQuery);
                 $opensteadActive = fn (string $tab) => request()->query('step') === 'openstead-workspace' && request()->query('tab') === $tab;
+                $native = !\App\Support\OpensteadSession::enabled();
                 $navSections = collect([
                     'Workspace' => [
                         ['label' => 'Dashboard', 'icon' => 'dashboard', 'href' => '/', 'active' => request()->is('/', 'dashboard/*', 'canvas')],
@@ -148,16 +149,16 @@
                             ['label' => 'Members', 'icon' => 'teams', 'href' => $opensteadPage('members'), 'active' => $opensteadActive('members'), 'navigate' => false],
                             ['label' => 'Billing', 'icon' => 'subscription', 'href' => $opensteadPage('billing'), 'active' => $opensteadActive('billing'), 'navigate' => false],
                             ['label' => 'Audit log', 'icon' => 'time-back', 'href' => $opensteadPage('activity'), 'active' => $opensteadActive('activity'), 'navigate' => false, 'visible' => auth()->user()?->isAdminOfTeam(currentTeam()->id)],
-                            ['label' => 'Image Scanning', 'icon' => 'shield-alert', 'href' => route('team.image-scanning'), 'active' => request()->is('team/image-scanning')],
+                            ['label' => 'Image Scanning', 'icon' => 'shield-alert', 'href' => route('team.image-scanning'), 'active' => request()->is('team/image-scanning'), 'visible' => $native],
                             ['label' => 'Danger Zone', 'icon' => 'danger', 'href' => $opensteadPage('workspace-danger'), 'active' => $opensteadActive('workspace-danger'), 'navigate' => false, 'sectionStart' => true],
                         ]],
                         ['label' => 'Notifications', 'icon' => 'notifications', 'href' => $opensteadPage('notifications'), 'active' => $opensteadActive('notifications'), 'navigate' => false, 'visible' => $teamWide],
                         ['label' => 'Profile', 'icon' => 'profile', 'href' => $opensteadPage('profile'), 'active' => $opensteadActive('profile'), 'navigate' => false],
                         ['label' => 'Keys & Tokens', 'icon' => 'keys', 'children' => [
                             ['label' => 'API Tokens', 'icon' => 'code', 'href' => $opensteadPage('api-keys'), 'active' => $opensteadActive('api-keys'), 'navigate' => false],
-                            ['label' => 'Integration Tokens', 'icon' => 'network', 'href' => route('security.integration-tokens'), 'active' => request()->is('security/integration-tokens'), 'visible' => $teamWide && auth()->user()?->can('viewAny', App\Models\IntegrationToken::class)],
+                            ['label' => 'Integration Tokens', 'icon' => 'network', 'href' => route('security.integration-tokens'), 'active' => request()->is('security/integration-tokens'), 'visible' => $native && $teamWide && auth()->user()?->can('viewAny', App\Models\IntegrationToken::class)],
                         ]],
-                        ['label' => 'Tags', 'icon' => 'tags', 'href' => route('tags.show'), 'active' => request()->is('tags*', 'canvas/tags'), 'visible' => $teamWide],
+                        ['label' => 'Tags', 'icon' => 'tags', 'href' => route('tags.show'), 'active' => request()->is('tags*', 'canvas/tags'), 'visible' => $native && $teamWide],
                     ],
                 ])->map(fn (array $items) => collect($items)
                     ->filter(fn (array $item): bool => (bool) ($item['visible'] ?? true))

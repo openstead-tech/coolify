@@ -25,21 +25,13 @@ Use an isolated V3 API and database for preview testing. Set Django’s `FRONTEN
 
 Registration lands on the dashboard. Create a project from Projects or the dashboard, then use New Resource in its environment. The catalog leads to configuration for the selected application, database, or worker. Creating a resource saves its configuration. Deploy starts the saved resource through the existing Openstead queue. Region defaults to automatic placement on Openstead Managed.
 
-Customer-facing V3 routes should expose Openstead Managed only. Keep the Coolify fleet, SSH, terminal, and cloud credentials routes off the customer-facing gateway, and route native resource creation links into the managed catalog. Fleet administration belongs on its operator surface. Apply equivalent restrictions to both the standard web routes and the native API. For the local Nginx gateway, add this location above the Coolify fallback:
-
-```nginx
-location ~ ^/(?:api/v1/servers|api/v1/private-keys|server|servers|terminal|destination|destinations|shared-variables/servers?|security/(?:private-key|cloud-tokens|cloud-init-scripts))(?:/|$) {
-    return 404;
-}
-```
-
-A customer-facing deployment must also restrict native Livewire actions and keep the Coolify engine and its operator credentials on a private network.
+The customer gateway only serves the managed dashboard, its assets, and approved Openstead API routes. Shell updates require an Openstead session and may call the explicitly allowed Livewire actions. Use a separate private operator surface for fleet administration. The customer gateway and runtime overlay must ship together.
 
 For a connected preview, route the same-origin `/openstead-api/api/…` prefix to the Openstead API with `/openstead-api` stripped. The managed creation flow calls `/api/bootstrap`, `/api/auth/browser/v1/auth/login`, `/api/v1/console`, `/api/v1/catalog`, and the workspace project and service collections. Configure the preview origin in Django's trusted CSRF origins and use distinct session and CSRF cookie names for the preview. Deployment availability comes from the Openstead catalog. The gateway must forward workspace service detail (`/services/<service>`), deployment creation and status (`/services/<service>/deploys` and `/services/<service>/deploys/<deployment>`), and deployment logs (`/services/<service>/logs`). Openstead queues deployments through its existing worker. The dashboard tracks the selected deployment and shows its application URL after the release is live. Saving a draft never allocates a server.
 
 ### Managed dashboard API routes
 
-For Nginx, include `runtime/nginx/openstead-api.conf` in the customer-facing server block before the Coolify fallback. Define the `openstead_api` upstream using the existing private Django API. This preserves the workspace API routes, authentication, GitHub OAuth callbacks, analytics intake, and object storage paths. Django enforces identity, workspace membership, protected-environment permissions, and plan entitlements.
+Include `runtime/nginx/openstead-api.conf` in the TLS-terminating customer server block. Define `openstead_api` for private Django and `openstead_shell` for the private Laravel shell. The include owns `location /` and must be the only set of customer-facing routes. Django enforces identity, workspace membership, protected-environment permissions, and plan entitlements.
 
 The workspace sidebar opens Openstead's existing project, activity, usage, analytics, integrations, templates, blueprints, storage, team, shared variables, notification, and account endpoints. Resource settings and logs use the existing service IDs. The legacy service Compute link opens Usage, and resource creation uses the backend's included defaults.
 
@@ -54,3 +46,17 @@ Team → Billing uses the Openstead backend’s Hobby and Pro plans, effective u
 ### GitHub App imports
 
 The deployment forms use Openstead’s existing GitHub App configuration through the Openstead API. Workspace owners and admins connect GitHub and select repository access on GitHub. Developers can import from the workspace’s active installations. Keep the GitHub App credentials on the Openstead backend. The preview gateway also forwards the workspace GitHub collection, `connect`, `install`, `repositories`, and `branches` under `/openstead-api/api/v1/workspaces/<workspace>/github`. The existing GitHub App OAuth and setup URLs must reach `/api/v1/github/oauth/callback` and `/api/v1/github/install/callback` on the configured Openstead frontend origin.
+
+### V3 release check
+
+Run the gateway check after deploying the shell and gateway together. Loopback HTTP is accepted for this check.
+
+```sh
+V3_ORIGIN=http://localhost:18000 node scripts/check-v3-release.mjs --gateway-only
+```
+
+For the full check, use an HTTPS dashboard at a `v3-staging.` hostname and a staging database, registry, worker, and deployment host. Prepare a disposable workspace named `V3 staging release check` and a repository-backed web service named `v3-release-check-<suffix>` with automatic deployments off. Both immutable commits must be reachable from the configured branch. Keep the first commit serving a unique text marker at `/`. Make the second build successfully and exit nonzero at runtime. Attach an HTTPS custom hostname starting with `v3-release-check.`.
+
+Set `V3_ORIGIN`, `V3_WORKSPACE_ID`, `V3_SERVICE_ID`, `V3_GOOD_SHA`, `V3_BROKEN_SHA`, `V3_CUSTOM_HOST` and `V3_BODY_MARKER` in the release job. Supply `V3_STAGING_TOKEN`, a short-lived workspace write token, through a secret. Run `node scripts/check-v3-release.mjs`.
+
+The full check deploys both commits through the V3 gateway, polls the two public HTTPS addresses during the failed release, and verifies the previous release remains active. A failed check blocks promotion. Run it serially against a dedicated service. The script retains release records for diagnosis.

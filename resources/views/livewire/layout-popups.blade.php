@@ -27,7 +27,7 @@
         let checkPusherInterval = null;
         let checkReconnectInterval = null;
 
-        if (!this.popups.realtime) {
+        if (!@js(\App\Support\OpensteadSession::enabled()) && !this.popups.realtime) {
             checkPusherInterval = setInterval(() => {
                 if (window.Echo) {
                     if (window.Echo.connector.pusher.connection.state === 'connected') {
@@ -89,7 +89,7 @@
 }" x-on:show-sponsorship-reminder.window="popups.sponsorship = true; reminders.sponsorship.compact = false">
     @auth
         <span x-show="popups.realtime === true">
-            @if (!isCloud())
+            @if (!\App\Support\OpensteadSession::enabled() && !isCloud())
                 <x-popup>
                     <x-slot:customActions>
                         <div

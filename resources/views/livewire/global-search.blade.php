@@ -172,7 +172,7 @@
         }, 150);
         $wire.openSearchModal().then(() => {
             this.allSearchableItems = ($wire.allSearchableItems || []).filter(item => item.type !== 'server');
-            this.creatableItems = ($wire.creatableItems || []).filter(item =>
+            this.creatableItems = @js(\App\Support\OpensteadSession::enabled()) ? [] : ($wire.creatableItems || []).filter(item =>
                 !['server', 'private-key', 'github-app', 'canvas'].includes(item.type)
                 && !['Applications', 'Databases', 'Services'].includes(item.category));
             clearTimeout(this.spinnerTimer);
@@ -826,6 +826,7 @@
             </div>
     </div>
 
+    @unless (\App\Support\OpensteadSession::enabled())
     {{-- Create resource modals: always mounted with stable Livewire keys so
          Alpine teleport can open them. Do not loop @livewire() — Livewire
          ignores a third positional key arg and collides component ids. --}}
@@ -1043,5 +1044,7 @@
             </div>
         </template>
     </div>
+
+    @endunless
 
 </div>
