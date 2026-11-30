@@ -140,7 +140,7 @@
             @endif
         </span>
     @endauth
-    @if ((isDev() || instanceSettings()->is_sponsorship_popup_enabled) && ! isCloud())
+    @if (!request()->routeIs('onboarding') && (isDev() || instanceSettings()->is_sponsorship_popup_enabled) && ! isCloud())
         <span x-show="popups.sponsorship">
             <x-popup>
                 <x-slot:customActions>
@@ -240,7 +240,7 @@
             </div>
         </x-banner>
     @endif
-    @if (!currentTeam()->isAnyNotificationEnabled())
+    @if (!request()->routeIs('onboarding') && !currentTeam()->isAnyNotificationEnabled())
         <span x-show="popups.notification">
             <x-popup>
                 <x-slot:customActions>

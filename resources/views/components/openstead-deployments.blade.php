@@ -19,7 +19,7 @@
     $requestedKind = request()->query('resource');
     $kind = is_string($requestedKind) && isset($kinds[$requestedKind])
         ? $requestedKind
-        : (request()->query('step') === 'openstead-deploy' ? null : 'web');
+        : null;
     $hasSource = in_array($kind, ['web', 'static', 'private', 'worker', 'cron'], true);
     $requestedWorkspace = request()->query('workspace');
     $workspaceQuery = is_string($requestedWorkspace) && \Illuminate\Support\Str::isUuid($requestedWorkspace)
@@ -33,7 +33,7 @@
         @if ($kind)
             <a class="button" href="{{ $deployments }}" data-openstead-resource-link>New resource</a>
         @else
-            <a class="button" href="{{ route('onboarding', $workspaceQuery) }}">Import a repository</a>
+            <a class="button" href="{{ route('onboarding', ['step' => 'openstead-deploy', 'resource' => 'web'] + $workspaceQuery) }}">Import a repository</a>
         @endif
     </nav>
     @if (!$kind)

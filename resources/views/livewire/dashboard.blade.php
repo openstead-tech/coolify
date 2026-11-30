@@ -168,7 +168,7 @@
                 {{-- Projects has no sidebar entry, so the dashboard is where new projects start. --}}
                 @can('createAnyResource')
                     <x-slot:titleAction>
-                        <a href="{{ route('onboarding') }}" class="{{ $titleIconButton }}" title="New project" aria-label="New project">
+                        <a href="{{ route('onboarding', ['step' => 'openstead-deploy', 'resource' => 'web']) }}" class="{{ $titleIconButton }}" title="New project" aria-label="New project">
                             <x-reicon name="plus" class="size-3" />
                         </a>
                     </x-slot:titleAction>

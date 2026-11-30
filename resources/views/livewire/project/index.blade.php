@@ -28,7 +28,7 @@
                 icon-name="projects">
                 <x-slot:contents>
                     <a class="text-[12px] font-medium text-coollabs hover:underline dark:text-brand-light"
-                        href="{{ route('onboarding') }}" {{ wireNavigate() }}>
+                        href="{{ route('onboarding', ['step' => 'openstead-deploy', 'resource' => 'web']) }}" {{ wireNavigate() }}>
                         Open onboarding
                     </a>
                 </x-slot:contents>

@@ -118,8 +118,8 @@
                     'Workspace' => [
                         ['label' => 'Dashboard', 'icon' => 'dashboard', 'href' => '/', 'active' => request()->is('/', 'dashboard/*', 'canvas')],
                         ['label' => 'Projects', 'icon' => 'projects', 'href' => route('project.index'), 'active' => request()->is('projects', 'projects/*', 'project/*')],
-                        ['label' => 'New project', 'icon' => 'deploy-canvas', 'href' => route('onboarding'), 'active' => request()->routeIs('onboarding') && !request()->query('step'), 'navigate' => false],
-                        ['label' => 'New resource', 'icon' => 'grid', 'href' => route('onboarding', ['step' => 'openstead-deploy']), 'active' => request()->routeIs('onboarding') && request()->query('step') === 'openstead-deploy', 'navigate' => false],
+                        ['label' => 'New project', 'icon' => 'deploy-canvas', 'href' => route('onboarding', ['step' => 'openstead-deploy', 'resource' => 'web']), 'active' => request()->routeIs('onboarding') && request()->query('step') === 'openstead-deploy' && request()->query('resource') === 'web', 'navigate' => false],
+                        ['label' => 'New resource', 'icon' => 'grid', 'href' => route('onboarding', ['step' => 'openstead-deploy']), 'active' => request()->routeIs('onboarding') && request()->query('step') === 'openstead-deploy' && request()->query('resource') !== 'web', 'navigate' => false],
                         ['label' => 'Monitoring', 'icon' => 'graph', 'children' => [
                             ['label' => 'Analytics', 'icon' => 'analytics', 'href' => route('analytics'), 'active' => request()->is('analytics'), 'visible' => $teamWide],
                             ['label' => 'Metrics', 'icon' => 'graph', 'href' => route('metrics'), 'active' => request()->is('metrics'), 'visible' => $teamWide],
