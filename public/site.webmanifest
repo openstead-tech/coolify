@@ -1,14 +1,13 @@
 {
-    "name": "Coolify",
-    "short_name": "Coolify",
+    "name": "Openstead",
+    "short_name": "Openstead",
     "start_url": "/",
     "scope": "/",
     "display": "standalone",
-    "background_color": "#101010",
-    "theme_color": "#101010",
+    "background_color": "#f7f4ec",
+    "theme_color": "#f7f4ec",
     "icons": [
-        { "src": "/icon-192.png", "type": "image/png", "sizes": "192x192" },
-        { "src": "/icon-512.png", "type": "image/png", "sizes": "512x512" },
-        { "src": "/icon-maskable-512.png", "type": "image/png", "sizes": "512x512", "purpose": "maskable" }
+        { "src": "/images/brand/openstead-192.png", "type": "image/png", "sizes": "192x192" },
+        { "src": "/images/brand/openstead-512.png", "type": "image/png", "sizes": "512x512" }
     ]
 }

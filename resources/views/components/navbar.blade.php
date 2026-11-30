@@ -95,7 +95,7 @@
                     : 'Search (Press / or ' + modKeyLabel + 'K)'"
                 class="menu-item menu-search justify-between !rounded-lg !bg-neutral-100 dark:!bg-white/[0.04] hover:!bg-neutral-200 dark:hover:!bg-white/[0.07] !text-fg-faint">
                 <span class="flex items-center gap-2.5 min-w-0">
-                    <x-reicon name="search" class="menu-item-icon" />
+                    <x-openstead-icon name="search" class="menu-item-icon" />
                     <span class="menu-item-label truncate" :class="collapsed && 'lg:hidden'">Search</span>
                 </span>
                 <kbd class="px-1.5 py-0.5 text-[11px] font-medium text-fg-faint bg-neutral-200 dark:bg-white/[0.06] rounded-lg border border-transparent dark:border-white/5"
@@ -127,7 +127,7 @@
                         ]],
                     ],
                     'Infrastructure' => [
-                        ['label' => 'Integrations', 'icon' => 'link', 'visible' => $teamWide, 'children' => [
+                        ['label' => 'Integrations', 'icon' => 'integrations', 'visible' => $teamWide, 'children' => [
                             ['label' => 'GitHub', 'icon' => 'sources', 'href' => $opensteadPage('github'), 'active' => $opensteadActive('github'), 'navigate' => false],
                             ['label' => 'Webhooks', 'icon' => 'webhook', 'href' => $opensteadPage('webhooks'), 'active' => $opensteadActive('webhooks'), 'navigate' => false],
                             ['label' => 'Log & Metrics Drains', 'icon' => 'graph', 'href' => $opensteadPage('observability'), 'active' => $opensteadActive('observability'), 'navigate' => false],
@@ -243,7 +243,7 @@
                                                 style="mask: url('{{ asset('svgs/'.$child['brandIcon'].'.svg') }}') center / contain no-repeat; -webkit-mask: url('{{ asset('svgs/'.$child['brandIcon'].'.svg') }}') center / contain no-repeat;"></span>
                                         </span>
                                     @else
-                                        <x-reicon :name="$child['icon']" class="menu-item-icon" />
+                                        <x-openstead-icon :name="$child['icon']" class="menu-item-icon" />
                                     @endisset
                                     <span class="menu-item-label" :class="collapsed && 'lg:hidden'">{{ $child['label'] }}</span>
                                 </a>
@@ -286,7 +286,7 @@
                             <button type="button" title="{{ $item['label'] }}" @click="submenu = @js($item['label']); navSwap = 'forward'"
                                 @class(['menu-item w-full', 'menu-item-active' => $item['active']])
                                 :class="collapsed && 'lg:justify-center lg:px-0'">
-                                <x-reicon :name="$item['icon']" class="menu-item-icon" />
+                                <x-openstead-icon :name="$item['icon']" class="menu-item-icon" />
                                 <span class="menu-item-label flex-1 text-left" :class="collapsed && 'lg:hidden'">{{ $item['label'] }}</span>
                                 <x-reicon name="chevron-down" class="nav-chevron size-3 -rotate-90 text-coollabs dark:text-fg-faint" ::class="collapsed && 'lg:hidden'" />
                             </button>
@@ -295,7 +295,7 @@
                                 @if ($item['navigate'] ?? true) {{ wireNavigate() }} @endif
                                 @class(['menu-item', 'menu-item-active' => $item['active']])
                                 :class="collapsed && 'lg:justify-center lg:px-0'">
-                                <x-reicon :name="$item['icon']" class="menu-item-icon" />
+                                <x-openstead-icon :name="$item['icon']" class="menu-item-icon" />
                                 <span class="menu-item-label flex-1" :class="collapsed && 'lg:hidden'">{{ $item['label'] }}</span>
                             </a>
                         @endisset

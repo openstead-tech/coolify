@@ -72,46 +72,31 @@
 
         <a href="{{ route('onboarding', ['step' => 'openstead-workspace', 'tab' => 'profile']) }}" class="listbox-option">
             <span class="flex items-center gap-2">
-                <x-reicon name="profile" class="size-4 opacity-80" />
+                <x-openstead-icon name="profile" class="size-4 opacity-80" />
                 Profile
             </span>
         </a>
         <a href="{{ route('profile.appearance') }}" {{ wireNavigate() }} class="listbox-option">
             <span class="flex items-center gap-2">
-                <x-reicon name="paintbrush" class="size-4 opacity-80" />
+                <x-openstead-icon name="appearance" class="size-4 opacity-80" />
                 Appearance
             </span>
         </a>
 
         <div class="my-1 h-px bg-neutral-200 dark:bg-white/[0.07]"></div>
 
-        <livewire:settings-dropdown trigger="account-menu" />
-        <a href="{{ route('onboarding', ['step' => 'openstead-workspace', 'tab' => 'help']) }}" class="listbox-option">
+        <a href="{{ route('onboarding', ['step' => 'openstead-workspace', 'tab' => 'account-security']) }}" class="listbox-option">
             <span class="flex items-center gap-2">
-                <x-reicon name="documentation" class="size-4 opacity-80" />
-                Documentation
+                <x-openstead-icon name="keys" class="size-4 opacity-80" />
+                Account Security
             </span>
         </a>
-        <x-modal-input title="How can we help?">
-            <x-slot:content>
-                <div class="listbox-option cursor-pointer" @click="closePanel()">
-                    <span class="flex items-center gap-2">
-                        <x-reicon name="feedback" class="size-4 opacity-80" />
-                        Feedback
-                    </span>
-                </div>
-            </x-slot:content>
-            <livewire:help />
-        </x-modal-input>
-        @if (isSubscribed() || !isCloud())
-            <a href="https://coolify.io/sponsorships" target="_blank" rel="noopener noreferrer"
-                class="listbox-option">
-                <span class="flex items-center gap-2">
-                    <x-reicon name="sponsor" class="size-4 text-pink-500" />
-                    Sponsor us
-                </span>
-            </a>
-        @endif
+        <a href="{{ route('onboarding', ['step' => 'openstead-workspace', 'tab' => 'help']) }}" class="listbox-option">
+            <span class="flex items-center gap-2">
+                <x-openstead-icon name="file-content" class="size-4 opacity-80" />
+                Help &amp; documentation
+            </span>
+        </a>
 
         <div class="my-1 h-px bg-neutral-200 dark:bg-white/[0.07]"></div>
 
@@ -120,7 +105,7 @@
             <p role="alert" class="text-sm text-error"></p>
             <button type="submit" class="listbox-option w-full text-left text-error dark:text-error">
                 <span class="flex items-center gap-2">
-                    <x-reicon name="logout" class="size-4 opacity-90" />
+                    <x-openstead-icon name="logout" class="size-4 opacity-90" />
                     Log out
                 </span>
             </button>

@@ -32,10 +32,19 @@
         ? ['environment' => $requestedEnvironment] : [];
     $contextQuery = $workspaceQuery + $projectQuery + $environmentQuery;
     $deployments = route('onboarding', ['step' => 'openstead-deploy'] + $contextQuery);
+    $resourceIcons = [
+        'static' => 'static',
+        'private' => 'private',
+        'postgres' => 'database',
+        'mysql' => 'database',
+        'redis' => 'key-value',
+        'worker' => 'worker',
+        'cron' => 'time-back',
+    ];
     $applicationSources = [
-        ['Public Repository', 'Deploy a public Git repository.', 'repository', 'sources'],
+        ['Public Repository', 'Deploy a public Git repository.', 'repository', 'code'],
         ['Private Repository (GitHub App)', 'Import a repository from your connected GitHub account.', 'github', 'sources'],
-        ['Docker Image', 'Deploy an existing container image.', 'image', 'layers'],
+        ['Docker Image', 'Deploy an existing container image.', 'image', 'container-image'],
         ['Source Archive', 'Upload a ZIP with your application files.', 'archive', 'file-content'],
     ];
 @endphp
@@ -53,7 +62,7 @@
                 <div class="flex flex-wrap items-center justify-between gap-3 p-4">
                     <label class="relative block w-full sm:max-w-sm">
                         <span class="sr-only">Search resources</span>
-                        <x-reicon name="search" class="pointer-events-none absolute top-2.5 left-2.5 size-4 text-neutral-400" />
+                        <x-openstead-icon name="search" class="pointer-events-none absolute top-2.5 left-2.5 size-4 text-neutral-400" />
                         <input x-model="search" type="search" class="input w-full pl-8!" placeholder="Search resources">
                     </label>
                     <div class="view-toggle">
@@ -71,7 +80,7 @@
                                 $items[] = [$id, $optionName, $optionDescription, $source, $icon];
                             }
                         } else {
-                            $items[] = [$id, $name, $description, null, $label === 'Databases' ? 'database' : 'layers'];
+                            $items[] = [$id, $name, $description, null, $resourceIcons[$id]];
                         }
                     }
                     $searchItems = array_map(fn ($item) => strtolower($item[1].' '.$item[2]), $items);
@@ -82,7 +91,7 @@
                             <a x-show="@js(strtolower($name.' '.$description)).includes(search.trim().toLowerCase())"
                                 class="flex items-start gap-3 rounded-lg border border-neutral-200 p-3 hover:border-coollabs dark:border-white/10"
                                 href="{{ route('onboarding', ['step' => 'openstead-deploy', 'resource' => $id] + ($source ? ['source' => $source] : []) + $contextQuery) }}">
-                                <x-reicon :name="$icon" class="mt-0.5 size-4 shrink-0" />
+                                <x-openstead-icon :name="$icon" class="mt-0.5 size-4 shrink-0" />
                                 <span>
                                     <span class="block text-sm font-semibold">{{ $name }}</span>
                                     <span class="mt-1 block text-sm text-neutral-500 dark:text-fg-dim">{{ $description }}</span>

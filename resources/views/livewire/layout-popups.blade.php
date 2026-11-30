@@ -140,7 +140,7 @@
             @endif
         </span>
     @endauth
-    @if (!request()->routeIs('onboarding') && (isDev() || instanceSettings()->is_sponsorship_popup_enabled) && ! isCloud())
+    @if (!\App\Support\OpensteadSession::enabled() && !request()->routeIs('onboarding') && (isDev() || instanceSettings()->is_sponsorship_popup_enabled) && ! isCloud())
         <span x-show="popups.sponsorship">
             <x-popup>
                 <x-slot:customActions>
@@ -240,7 +240,7 @@
             </div>
         </x-banner>
     @endif
-    @if (!request()->routeIs('onboarding') && !currentTeam()->isAnyNotificationEnabled())
+    @if (!\App\Support\OpensteadSession::enabled() && !request()->routeIs('onboarding') && !currentTeam()->isAnyNotificationEnabled())
         <span x-show="popups.notification">
             <x-popup>
                 <x-slot:customActions>

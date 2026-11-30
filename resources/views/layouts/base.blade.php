@@ -117,7 +117,7 @@
         window.customThemePresets = [
             // The built-in Dark theme, not a custom theme. Its colors start the fields when the user edits it. The sidebar is
             // the color that the Dark sidebar shows: #120e1a with its 9% purple wash.
-            { name: 'Coolify', theme: null, swatch: { sidebar: '#1a0f2d', selected: '#1c1c1c', accent: '#6b16ed', background: '#0a0a0a' } },
+            { name: 'Dark', theme: null, swatch: { sidebar: '#1a0f2d', selected: '#1c1c1c', accent: '#6b16ed', background: '#0a0a0a' } },
             { name: 'Midnight', theme: { sidebar: '#0f172a', selected: '#2e4a7d', accent: '#f2458f', background: '#1a2338' } },
             { name: 'Forest', theme: { sidebar: '#12342b', selected: '#2c6e57', accent: '#f4b860', background: '#1b2a25' } },
             { name: 'Ember', theme: { sidebar: '#3b1410', selected: '#8f2d1f', accent: '#ffb86b', background: '#241816' } },
@@ -162,9 +162,14 @@
         window.storedUiScale = () => ['80', '90', '100'].includes(localStorage.uiScale) ? localStorage.uiScale : '100';
         window.applyStoredTheme = () => {
             const root = document.documentElement;
-            const theme = localStorage.theme === 'purple' ? 'custom' : (localStorage.theme || 'dark');
+            if (!localStorage.theme) {
+                const paper = window.customThemePresets.find(preset => preset.name === 'Paper');
+                localStorage.customTheme = window.serializeCustomTheme(paper.theme);
+                localStorage.theme = 'custom';
+            }
+            const theme = localStorage.theme === 'purple' ? 'custom' : localStorage.theme;
             root.dataset.navStyle = localStorage.navStyle === 'floating' ? 'floating' : 'default';
-            root.dataset.navItems = localStorage.navItems === 'flat' ? 'flat' : '3d';
+            root.dataset.navItems = localStorage.navItems === '3d' ? '3d' : 'flat';
             root.dataset.uiScale = window.storedUiScale();
             localStorage.theme = theme;
             if (localStorage.themeColor) localStorage.themeColor = window.normalizeThemeColor(localStorage.themeColor);
@@ -253,7 +258,7 @@
             customTheme: window.storedCustomTheme(),
             pageWidth: localStorage.getItem('pageWidth') || 'centered',
             navStyle: localStorage.getItem('navStyle') === 'floating' ? 'floating' : 'default',
-            navItems: localStorage.getItem('navItems') === 'flat' ? 'flat' : '3d',
+            navItems: localStorage.getItem('navItems') === '3d' ? '3d' : 'flat',
             chartTimes: localStorage.getItem('chartTimes') === 'utc' ? 'utc' : 'local',
             uiScale: window.storedUiScale(),
             presets: window.customThemePresets,
@@ -374,45 +379,17 @@
     </style>
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex">
-    <meta name="theme-color" content="#101010" id="theme-color-meta" />
-    <meta name="color-scheme" content="dark light" />
-    <meta name="Description" content="Coolify: An open-source & self-hostable Heroku / Netlify / Vercel alternative" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:site" content="@coolifyio" />
-    <meta name="twitter:title" content="Coolify" />
-    <meta name="twitter:description" content="An open-source & self-hostable Heroku / Netlify / Vercel alternative." />
-    <meta name="twitter:image" content="https://cdn.coollabs.io/og-images/coolify.png" />
+    <meta name="theme-color" content="#f7f4ec" id="theme-color-meta" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="description" content="Deploy and manage your applications and databases on Openstead." />
     <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://coolify.io" />
-    <meta property="og:title" content="Coolify" />
-    <meta property="og:description" content="An open-source & self-hostable Heroku / Netlify / Vercel alternative." />
-    <meta property="og:site_name" content="Coolify" />
-    <meta property="og:image" content="https://cdn.coollabs.io/og-images/coolify.png" />
-    @use('App\Models\InstanceSettings')
-    @php
-
-        $instanceSettings = instanceSettings();
-        $name = null;
-
-        if ($instanceSettings) {
-            $displayName = $instanceSettings->getTitleDisplayName();
-
-            if (strlen($displayName) > 0) {
-                $name = $displayName . ' ';
-            }
-        }
-    @endphp
-    <title>{{ $name }}{{ $title ?? 'Coolify' }}</title>
-    @env('local')
-        <link rel="icon" href="{{ asset('coolify-logo-dev-transparent.png') }}" type="image/png" />
-    @else
-        <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="32x32" />
-        <link rel="icon" href="{{ asset('coolify-logo.svg') }}" type="image/svg+xml" />
-    @endenv
-    <link rel="apple-touch-icon" href="{{ asset('apple-touch-icon.png') }}" />
+    <meta property="og:title" content="Openstead" />
+    <meta property="og:site_name" content="Openstead" />
+    <title>{{ preg_replace('/\bCoolify$/', 'Openstead', (string) ($title ?? 'Openstead')) }}</title>
+    <link rel="icon" href="{{ asset('images/brand/openstead-mark.svg') }}" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="{{ asset('images/brand/openstead-192.png') }}" />
     <link rel="manifest" href="{{ asset('site.webmanifest') }}" />
-    <meta name="apple-mobile-web-app-title" content="Coolify" />
+    <meta name="apple-mobile-web-app-title" content="Openstead" />
     <meta name="csrf-token" content="{{ csrf_token() }}">
     @vite(['resources/js/app.js', 'resources/css/app.css'])
     <script>
@@ -503,11 +480,6 @@
             }
             return DOMPurify.sanitize(html, config);
         };
-
-        // Initialize theme if not set
-        if (!('theme' in localStorage)) {
-            localStorage.theme = 'dark';
-        }
 
         let theme = localStorage.theme
         let cpuColor = '#1e90ff'
