@@ -168,15 +168,9 @@
                 {{-- Projects has no sidebar entry, so the dashboard is where new projects start. --}}
                 @can('createAnyResource')
                     <x-slot:titleAction>
-                        <x-modal-input title="New Project">
-                            <x-slot:content>
-                                <button type="button" class="{{ $titleIconButton }}" title="New project"
-                                    aria-label="New project">
-                                    <x-reicon name="plus" class="size-3" />
-                                </button>
-                            </x-slot:content>
-                            <livewire:project.add-empty />
-                        </x-modal-input>
+                        <a href="{{ route('onboarding') }}" class="{{ $titleIconButton }}" title="New project" aria-label="New project">
+                            <x-reicon name="plus" class="size-3" />
+                        </a>
                     </x-slot:titleAction>
                 @endcan
                 {{-- The dashboard canvas link lives here, so it never adds a row above the page. --}}
@@ -241,14 +235,11 @@
                                 <div class="relative z-10 flex shrink-0 items-center gap-0.5">
                                     @if ($firstEnvironment)
                                         @can('createAnyResource')
-                                            <a href="{{ route('project.resource.create', [
-                                                'project_uuid' => $project->uuid,
-                                                'environment_uuid' => $firstEnvironment->uuid,
-                                            ]) }}"
+                                            <a href="{{ route('onboarding', ['step' => 'openstead-deploy']) }}"
                                                 {{ wireNavigate() }}
                                                 class="{{ $iconButton }}"
-                                                title="Add resource"
-                                                aria-label="Add resource to {{ $project->name }}">
+                                                title="New managed resource"
+                                                aria-label="New managed resource">
                                                 <x-reicon name="plus" class="size-3" />
                                             </a>
                                         @endcan
@@ -321,12 +312,9 @@
                             <div class="relative z-10 flex items-center justify-end gap-0.5">
                                 @if ($firstEnvironment)
                                     @can('createAnyResource')
-                                        <a href="{{ route('project.resource.create', [
-                                            'project_uuid' => $project->uuid,
-                                            'environment_uuid' => $firstEnvironment->uuid,
-                                        ]) }}"
-                                            {{ wireNavigate() }} class="{{ $iconButton }}" title="Add resource"
-                                            aria-label="Add resource to {{ $project->name }}">
+                                        <a href="{{ route('onboarding', ['step' => 'openstead-deploy']) }}"
+                                            {{ wireNavigate() }} class="{{ $iconButton }}" title="New managed resource"
+                                            aria-label="New managed resource">
                                             <x-reicon name="plus" class="size-3" />
                                         </a>
                                     @endcan
@@ -345,205 +333,6 @@
             @endif
         </section>
 
-        @if ($showsTeamSections)
-        <section class="@container mb-0! min-w-0" x-data="{
-            viewMode: @js($this->listView('dashboard_servers', 'table')),
-            setViewMode(mode) {
-                this.viewMode = mode;
-                $wire.saveListView('dashboard_servers', mode);
-            }
-        }">
-            <x-section-heading title="Servers"
-                :href="$servers->count() > $dashboardItemLimit ? route('server.index') : null">
-                @can('createAnyResource')
-                    <x-slot:titleAction>
-                        <a href="{{ route('server.create') }}" {{ wireNavigate() }} class="{{ $titleIconButton }}"
-                            title="New server" aria-label="New server">
-                            <x-reicon name="plus" class="size-3" />
-                        </a>
-                    </x-slot:titleAction>
-                @endcan
-                @if ($dashboardServers->isNotEmpty())
-                    <x-slot:actions>
-                        <x-canvas-view-toggle />
-                    </x-slot:actions>
-                @endif
-            </x-section-heading>
-
-            @if ($dashboardServers->isEmpty())
-                @if ($privateKeys->isEmpty())
-                    <x-empty title="A private key is required"
-                        description="Add an SSH private key before connecting your first server."
-                        icon-name="keys" size="sm">
-                        @can('create', App\Models\PrivateKey::class)
-                            <x-slot:contents>
-                                <a href="{{ route('security.private-key.index') }}" {{ wireNavigate() }}
-                                    class="button button-highlighted">
-                                    <x-reicon name="plus" class="size-3.5" />
-                                    Add private key
-                                </a>
-                            </x-slot:contents>
-                        @endcan
-                    </x-empty>
-                @else
-                    <x-empty title="No servers yet"
-                        description="Connect infrastructure for your deployments."
-                        icon-name="servers" size="sm">
-                        @can('createAnyResource')
-                            <x-slot:contents>
-                                <a href="{{ route('server.create') }}" {{ wireNavigate() }}
-                                    class="button button-highlighted">
-                                    <x-reicon name="plus" class="size-3.5" />
-                                    New server
-                                </a>
-                            </x-slot:contents>
-                        @endcan
-                    </x-empty>
-                @endif
-            @else
-                <div x-cloak x-show="viewMode === 'grid'"
-                    class="grid min-w-0 grid-cols-1 gap-3 @lg:grid-cols-2 @4xl:grid-cols-4">
-                    @foreach ($dashboardServers as $server)
-                        @php
-                            [$serverStatus, $serverStatusType] = $serverStatuses[$server->id];
-                        @endphp
-
-                        <a href="{{ route('server.show', ['server_uuid' => $server->uuid]) }}"
-                            {{ wireNavigate() }} aria-label="Open {{ $server->name }}"
-                            class="group relative flex min-h-28 min-w-0 flex-col rounded-xl border border-neutral-200 bg-white p-3 shadow-sm transition-all hover:-translate-y-px hover:border-neutral-300 hover:shadow-md dark:border-white/[0.08] dark:bg-white/[0.05] dark:hover:border-white/[0.14]">
-                            @if ($server->isMetricsEnabled())
-                                <livewire:dashboard.server-metrics-chart :server="$server"
-                                    :key="'dashboard-server-metrics-'.$server->uuid" />
-                            @endif
-
-                            <div class="relative z-10 flex min-w-0 items-start gap-3">
-                                <div
-                                    class="resource-glyph flex size-8 shrink-0 items-center justify-center rounded-lg border border-neutral-200 bg-neutral-50 text-neutral-500">
-                                    <x-reicon name="servers" class="size-4" />
-                                </div>
-                                <div class="min-w-0 flex-1 self-center">
-                                    <h3
-                                        class="truncate text-[13px]! leading-4! font-semibold! text-black dark:text-fg">
-                                        {{ $server->name }}
-                                    </h3>
-                                    @if (filled($server->description))
-                                        <p class="mt-0.5 truncate text-[11px] text-neutral-500 dark:text-fg-faint">
-                                            {{ $server->description }}
-                                        </p>
-                                    @endif
-                                </div>
-                                @if ($serverStatusType !== 'success')
-                                    <span data-tooltip="{{ $serverStatus }}"
-                                        aria-label="Server status: {{ $serverStatus }}"
-                                        @class([
-                                            'flex size-6 shrink-0 items-center justify-center rounded-md',
-                                            'text-orange-500 dark:text-warning' => $serverStatusType === 'warning',
-                                            'text-red-500 dark:text-red-400' => $serverStatusType === 'error',
-                                        ])>
-                                        <x-reicon name="alert-triangle" class="size-4" />
-                                    </span>
-                                @endif
-                            </div>
-                        </a>
-                    @endforeach
-                </div>
-                @php
-                    // A Usage column (latest CPU and memory) only when a listed server collects metrics.
-                    $showServerUsage = $dashboardServers->contains(fn ($server) => $server->isMetricsEnabled());
-                    $serverTableColumns = $showServerUsage
-                        ? 'grid-cols-[minmax(0,1fr)_9.5rem] @xl:grid-cols-[minmax(0,1fr)_9rem_9.5rem] @2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_9rem_9.5rem]'
-                        : 'grid-cols-[minmax(0,1fr)_9.5rem] @2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_9.5rem]';
-                @endphp
-                <div x-show="viewMode === 'table'" class="{{ $tableShell }} transition-opacity" wire:loading.class="opacity-50 pointer-events-none"
-                    wire:target="setServerSort">
-                    <div class="grid {{ $serverTableColumns }} gap-4 @2xl:min-w-[480px] {{ $tableHead }}">
-                        <x-table.sort-header label="Server" asc="name-asc" desc="name-desc"
-                            action="setServerSort" :current="$serverSort" />
-                        <div class="hidden @2xl:block">
-                            <x-table.sort-header label="Description" asc="description-asc" desc="description-desc"
-                                action="setServerSort" :current="$serverSort" />
-                        </div>
-                        @if ($showServerUsage)
-                            <div class="hidden @xl:block">Usage</div>
-                        @endif
-                        <x-table.sort-header label="Status" asc="status-asc" desc="status-desc"
-                            action="setServerSort" :current="$serverSort" />
-                    </div>
-                    @foreach ($dashboardServers as $server)
-                        @php
-                            [$serverStatus, $serverStatusType] = $serverStatuses[$server->id];
-                        @endphp
-                        <a href="{{ route('server.show', ['server_uuid' => $server->uuid]) }}" {{ wireNavigate() }}
-                            wire:key="dashboard-server-row-{{ $server->uuid }}"
-                            class="grid {{ $serverTableColumns }} gap-x-4 gap-y-2 @2xl:min-w-[480px] hover:no-underline {{ $tableRow }}">
-                            <div class="flex min-w-0 items-center gap-3">
-                                <div
-                                    class="resource-glyph flex size-8 shrink-0 items-center justify-center rounded-lg border border-neutral-200 bg-neutral-50 text-neutral-500">
-                                    <x-reicon name="servers" class="size-4" />
-                                </div>
-                                <p class="truncate text-[13px] font-semibold text-black dark:text-fg">
-                                    {{ $server->name }}
-                                </p>
-                            </div>
-                            <p class="hidden truncate text-neutral-500 @2xl:block dark:text-fg-dim">
-                                {{ filled($server->description) ? $server->description : '-' }}
-                            </p>
-                            @if ($showServerUsage)
-                                {{-- Below @xl the usage takes a second line of the row, under the name and status. --}}
-                                <div @class([
-                                    'order-last col-span-full @xl:order-none @xl:col-span-1',
-                                    'hidden @xl:block' => ! $server->isMetricsEnabled(),
-                                ])>
-                                    @if ($server->isMetricsEnabled())
-                                        {{-- The latest values from the grid card's chart (server-metrics-chart), so the table sends no requests of its own. --}}
-                                        <div class="grid grid-cols-2 gap-x-4 gap-y-1 text-[11px] text-neutral-500 tabular-nums @xl:grid-cols-1 dark:text-fg-dim"
-                                            x-data="{
-                                                cpu: null,
-                                                memory: null,
-                                                stop: null,
-                                                init() {
-                                                    const latest = points => points?.length ? points[points.length - 1][1] : null;
-                                                    this.stop = Livewire.on(@js('dashboard-server-metrics-'.$server->uuid), data => {
-                                                        this.cpu = latest(data[0]?.cpu);
-                                                        this.memory = latest(data[0]?.memory);
-                                                    });
-                                                },
-                                                destroy() {
-                                                    this.stop?.();
-                                                },
-                                            }">
-                                            @foreach (['cpu' => ['CPU', 'bg-[rgb(30,144,255)]'], 'memory' => ['Mem', 'bg-[rgb(168,85,247)]']] as $metric => [$metricLabel, $metricColor])
-                                                <div class="flex items-center gap-2">
-                                                    <span class="w-7 shrink-0">{{ $metricLabel }}</span>
-                                                    <span class="h-1 min-w-0 flex-1 overflow-hidden rounded-full bg-neutral-200 dark:bg-white/[0.08]">
-                                                        <span class="block h-full rounded-full {{ $metricColor }} transition-[width] duration-500"
-                                                            :style="{ width: `${Math.min(100, {{ $metric }} ?? 0)}%` }"></span>
-                                                    </span>
-                                                    <span class="w-8 shrink-0 text-right"
-                                                        x-text="{{ $metric }} === null ? '-' : `${Math.round({{ $metric }})}%`">-</span>
-                                                </div>
-                                            @endforeach
-                                        </div>
-                                    @else
-                                        <span class="text-neutral-500 dark:text-fg-dim">-</span>
-                                    @endif
-                                </div>
-                            @endif
-                            <div class="flex items-center gap-2 text-[11px] font-medium text-neutral-600 dark:text-fg-dim">
-                                <span @class([
-                                    'size-2 shrink-0 rounded-full',
-                                    'bg-green-500 dark:bg-green-400' => $serverStatusType === 'success',
-                                    'bg-orange-500 dark:bg-warning' => $serverStatusType === 'warning',
-                                    'bg-red-500 dark:bg-red-400' => $serverStatusType === 'error',
-                                ])></span>
-                                {{ $serverStatus }}
-                            </div>
-                        </a>
-                    @endforeach
-                </div>
-            @endif
-        </section>
-        @endif
         </div>
         </div>
     </div>

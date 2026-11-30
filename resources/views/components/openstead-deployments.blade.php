@@ -17,24 +17,28 @@
     ];
     $kinds = array_merge(...array_values($groups));
     $requestedKind = request()->query('resource');
-    $kind = is_string($requestedKind) && isset($kinds[$requestedKind]) ? $requestedKind : null;
-    $deployments = route('onboarding', ['step' => 'openstead-deploy']);
+    $kind = is_string($requestedKind) && isset($kinds[$requestedKind])
+        ? $requestedKind
+        : (request()->query('step') === 'openstead-deploy' ? null : 'web');
+    $hasSource = in_array($kind, ['web', 'static', 'private', 'worker', 'cron'], true);
+    $requestedWorkspace = request()->query('workspace');
+    $workspaceQuery = is_string($requestedWorkspace) && \Illuminate\Support\Str::isUuid($requestedWorkspace)
+        ? ['workspace' => $requestedWorkspace] : [];
+    $deployments = route('onboarding', ['step' => 'openstead-deploy'] + $workspaceQuery);
 @endphp
 
 <div class="application-settings-form w-full max-w-3xl">
     <nav aria-label="Deployment navigation" class="mb-4 flex flex-wrap items-center gap-2 text-sm">
         <a class="button" href="{{ route('dashboard') }}">Dashboard</a>
         @if ($kind)
-            <a class="button" href="{{ $deployments }}">Deployment types</a>
+            <a class="button" href="{{ $deployments }}" data-openstead-resource-link>New resource</a>
         @else
-            @can('create', App\Models\Server::class)
-                <a class="button" href="{{ route('server.create') }}">Connect your own server</a>
-            @endcan
+            <a class="button" href="{{ route('onboarding', $workspaceQuery) }}">Import a repository</a>
         @endif
     </nav>
     @if (!$kind)
         <div class="mb-6">
-            <h1>New deployment</h1>
+            <h1>New resource</h1>
             <p class="mt-1 text-sm text-neutral-500 dark:text-fg-dim">Choose what to deploy on Openstead Managed.</p>
         </div>
         <div class="space-y-6">
@@ -44,7 +48,7 @@
                     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         @foreach ($resources as $id => [$name, $description])
                             <a class="rounded-xl border border-neutral-200 bg-white p-4 shadow-sm transition-colors hover:border-coollabs dark:border-white/[0.08] dark:bg-panel"
-                                href="{{ route('onboarding', ['step' => 'openstead-deploy', 'resource' => $id]) }}">
+                                href="{{ route('onboarding', ['step' => 'openstead-deploy', 'resource' => $id] + $workspaceQuery) }}">
                                 <span class="block text-sm font-semibold">{{ $name }}</span>
                                 <span class="mt-1 block text-sm text-neutral-500 dark:text-fg-dim">{{ $description }}</span>
                             </a>
@@ -57,8 +61,8 @@
         <section class="application-settings-section" data-openstead-managed data-resource-kind="{{ $kind }}" wire:ignore>
             <div class="application-settings-section-header">
                 <div>
-                    <h1>{{ $kinds[$kind][0] }}</h1>
-                    <p>{{ $kinds[$kind][1] }}</p>
+                    <h1 data-openstead-heading tabindex="-1">{{ $kind === 'web' ? 'Import a repository' : $kinds[$kind][0] }}</h1>
+                    <p>{{ $kind === 'web' ? 'Deploy your project on Openstead Managed.' : $kinds[$kind][1] }}</p>
                 </div>
             </div>
             <div class="application-settings-section-body">
@@ -70,42 +74,61 @@
                     <button class="button button-highlighted" type="submit">Sign in to Openstead</button>
                 </form>
                 <form data-openstead-managed-create class="mt-4 space-y-4" hidden>
-                    <div data-openstead-configuration class="space-y-4">
-                        @if (in_array($kind, ['web', 'static', 'private', 'worker', 'cron'], true))
+                    <div data-openstead-workspace class="flex flex-wrap items-center gap-2 text-sm">
+                        <label>Workspace <select class="input" name="workspace" required></select></label>
+                    </div>
+                    <div data-openstead-source class="space-y-4">
+                        @if ($hasSource)
                             <fieldset class="space-y-2">
-                                <legend class="mb-2 font-semibold">Deployment source</legend>
-                                <label class="block">
-                                    Source type
-                                    <select class="input w-full" name="sourceType">
-                                        <option value="github">Import from GitHub</option>
-                                        <option value="repository">Public Git URL</option>
-                                        @if ($kind !== 'static')
-                                            <option value="image">Container image</option>
-                                        @endif
-                                    </select>
-                                </label>
                                 <div data-github-picker class="space-y-2">
                                     <p data-github-status role="status" class="text-sm text-neutral-500 dark:text-fg-dim"></p>
                                     <button type="button" class="button" data-github-connect hidden>Connect GitHub</button>
                                     <div data-github-repositories class="space-y-2" hidden>
                                         <label class="block">GitHub account<select class="input w-full" data-github-account></select></label>
-                                        <label class="block">Repository<select class="input w-full" data-github-repository></select></label>
+                                        <select data-github-repository hidden aria-label="Selected repository"></select>
+                                        <label class="block">Filter repositories on this page<input type="search" class="input w-full" data-github-filter></label>
+                                        <ul class="divide-y divide-neutral-200 rounded-lg border border-neutral-200 dark:divide-white/10 dark:border-white/10" data-github-list></ul>
+                                        <p data-github-empty hidden class="text-sm">No repositories match this filter.</p>
                                         <div class="flex items-center gap-2" data-github-pagination hidden>
                                             <button type="button" class="button" data-github-previous>Previous repositories</button>
                                             <button type="button" class="button" data-github-next>More repositories</button>
                                         </div>
-                                        <label class="block">GitHub branch<select class="input w-full" data-github-branch></select></label>
-                                        <button type="button" class="button" data-github-more-branches hidden>More branches</button>
                                     </div>
                                 </div>
-                                <label class="block" data-repository hidden>Repository URL<input class="input w-full" name="repository" type="url"></label>
-                                <label class="block" data-repository hidden>Branch<input class="input w-full" name="branch" value="main"></label>
+                                <details class="space-y-2">
+                                    <summary class="cursor-pointer text-sm font-semibold">Other sources</summary>
+                                    <label class="block">
+                                        Source
+                                        <select class="input w-full" name="sourceType">
+                                            <option value="github">Import from GitHub</option>
+                                            <option value="repository">Public Git URL</option>
+                                            @if ($kind !== 'static')
+                                                <option value="image">Container image</option>
+                                            @endif
+                                        </select>
+                                    </label>
+                                    <label class="block" data-repository hidden>Repository URL<input class="input w-full" name="repository" type="url"></label>
+                                    <label class="block" data-repository hidden>Branch<input class="input w-full" name="branch" value="main"></label>
+                                    <label class="block" data-image hidden>Container image<input class="input w-full" name="image" placeholder="nginx:alpine"></label>
+                                </details>
+                            </fieldset>
+                        @endif
+                        <button type="button" class="button button-highlighted" data-openstead-continue>Continue</button>
+                    </div>
+                    <div data-openstead-configuration class="space-y-4" hidden>
+                        <div class="flex flex-wrap items-center justify-between gap-2" data-openstead-selected-source hidden>
+                            <p data-openstead-source-label class="break-all text-sm"></p>
+                            <button type="button" class="button" data-openstead-change-source>Change source</button>
+                        </div>
+                        @if ($hasSource)
+                            <div data-openstead-branch hidden class="space-y-2">
+                                <label class="block">Branch<select class="input w-full" data-github-branch></select></label>
+                                <button type="button" class="button" data-github-more-branches hidden>More branches</button>
+                            </div>
+                        @endif
                                 @if ($kind === 'cron')
                                     <label class="block" data-git-setting>Start command<input class="input w-full" name="startCommand" placeholder="npm run scheduled-task"></label>
                                 @endif
-                                <label class="block" data-image hidden>Container image<input class="input w-full" name="image" placeholder="nginx:alpine"></label>
-                            </fieldset>
-                        @endif
                         <fieldset class="space-y-3 border-t border-neutral-200 pt-3 dark:border-white/[0.08]">
                             <legend class="font-semibold">Deployment details</legend>
                             <label class="block">
@@ -117,80 +140,48 @@
                                 <label class="block">Schedule (cron)<input class="input w-full" name="schedule" value="0 * * * *" required></label>
                             @endif
                         </fieldset>
-                        @if (in_array($kind, ['web', 'private', 'static', 'worker', 'cron'], true))
-                            <details>
-                                <summary class="cursor-pointer font-semibold">Build and runtime settings</summary>
-                                <label class="mt-2 block" data-git-setting>Root directory<input class="input w-full" name="rootDirectory" placeholder="Repository root"></label>
-                                <label class="mt-2 block" data-git-setting>Build command<input class="input w-full" name="buildCommand" placeholder="Use the detected build command"></label>
+                        @if ($hasSource)
+                            <details class="rounded-lg border border-neutral-200 p-3 dark:border-white/10">
+                                <summary class="cursor-pointer font-semibold">Environment variables</summary>
+                                <div data-openstead-variables class="my-3 space-y-2"></div>
+                                <template data-openstead-variable-template>
+                                    <div class="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
+                                        <label>Key<input class="input w-full" data-variable-key pattern="[A-Za-z_][A-Za-z0-9_]*" maxlength="128" required></label>
+                                        <label>Value<input class="input w-full" data-variable-value type="password" autocomplete="off"></label>
+                                        <button type="button" class="button self-end" data-variable-remove>Remove</button>
+                                    </div>
+                                </template>
+                                <button type="button" class="button" data-openstead-add-variable>Add variable</button>
+                            </details>
+                        @endif
+                        <details data-openstead-advanced class="space-y-3 rounded-lg border border-neutral-200 p-3 dark:border-white/10">
+                            <summary class="cursor-pointer font-semibold">Advanced settings</summary>
+                            <label class="block">Region<select class="input w-full" name="region" required></select></label>
+                            @if ($kind === 'web')
+                                <label class="block" data-openstead-capacity hidden>Runtime size<select class="input w-full" name="plan" disabled></select></label>
+                            @endif
+                            <label class="block">Project<select class="input w-full" name="project" required></select></label>
+                            <label class="block" data-new-project>New project name<input class="input w-full" name="projectName" maxlength="80" placeholder="Defaults to the service name"></label>
+                            <label class="block" data-environment hidden>Environment<select class="input w-full" name="environment"></select></label>
+                            @if ($hasSource)
+                                <label class="block" data-git-setting>Root directory<input class="input w-full" name="rootDirectory" placeholder="Repository root"></label>
+                                <label class="block" data-git-setting>Build command<input class="input w-full" name="buildCommand" placeholder="Use the detected build command"></label>
                                 @if (in_array($kind, ['web', 'private', 'worker'], true))
-                                    <label class="mt-2 block" data-git-setting>Start command<input class="input w-full" name="startCommand" placeholder="Use the detected start command"></label>
+                                    <label class="block" data-git-setting>Start command<input class="input w-full" name="startCommand" placeholder="Use the detected start command"></label>
                                 @endif
                                 @if ($kind === 'static')
-                                    <label class="mt-2 block">Publish directory<input class="input w-full" name="publishDirectory" placeholder="dist"></label>
+                                    <label class="block">Publish directory<input class="input w-full" name="publishDirectory" placeholder="dist"></label>
                                 @elseif (in_array($kind, ['web', 'private'], true))
-                                    <label class="mt-2 block">Application port<input class="input w-full" name="port" type="number" min="1" max="65535" placeholder="8000"></label>
+                                    <label class="block">Application port<input class="input w-full" name="port" type="number" min="1" max="65535" placeholder="8000"></label>
                                 @endif
-                            </details>
-                        @endif
-                        <fieldset class="space-y-3 border-t border-neutral-200 pt-3 dark:border-white/[0.08]">
-                            <legend class="mb-2 font-semibold">Project settings</legend>
-                            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                                <label class="block">Workspace<select class="input w-full" name="workspace" required></select></label>
-                                <label class="block">Project<select class="input w-full" name="project" required></select></label>
-                                <label class="block" data-new-project hidden>
-                                    New project name
-                                    <input class="input w-full" name="projectName" maxlength="80"
-                                        placeholder="Defaults to the service name">
-                                </label>
-                                <label class="block" data-environment>Environment<select class="input w-full" name="environment"></select></label>
-                            </div>
-                        </fieldset>
-                        <button class="button button-highlighted" type="button" data-openstead-review-next>Review deployment</button>
-                    </div>
-
-                    <section data-openstead-review aria-labelledby="openstead-review-heading" class="space-y-4" hidden>
-                        <h2 id="openstead-review-heading" tabindex="-1" class="text-base font-semibold">Review deployment</h2>
-                        <dl class="grid grid-cols-1 gap-3 rounded-lg border border-neutral-200 p-3 sm:grid-cols-2 dark:border-white/[0.08]">
-                            <div><dt class="text-sm text-neutral-500">Service</dt><dd data-review-service></dd></div>
-                            <div><dt class="text-sm text-neutral-500">Destination</dt><dd>Openstead Managed</dd></div>
-                            <div data-review-source-row hidden><dt class="text-sm text-neutral-500">Source</dt><dd class="break-all" data-review-source></dd></div>
-                            <div><dt class="text-sm text-neutral-500">Project</dt><dd data-review-project></dd></div>
-                            <div class="sm:col-span-2"><dt class="text-sm text-neutral-500">Pricing</dt><dd data-review-price role="status"></dd></div>
-                        </dl>
-                        <label class="block">Region<select class="input w-full" name="region" required></select></label>
-                        @if ($kind === 'web')
-                            <label class="block" data-openstead-capacity hidden>Runtime size<select class="input w-full" name="plan" disabled></select></label>
-                        @endif
-                        @can('createAnyResource')
-                            <details>
-                                <summary class="cursor-pointer text-sm font-semibold">Deploy to a server you own</summary>
-                                <p class="mt-2 text-sm text-neutral-500 dark:text-fg-dim">Choose a project and environment to open resource setup and select a connected server.</p>
-                                @php($serverProjects = App\Models\Project::ownedByCurrentTeam()->with('environments')->get())
-                                <div class="mt-2 flex flex-wrap gap-2">
-                                    @foreach ($serverProjects as $project)
-                                        @foreach ($project->environments as $environment)
-                                            @can('createAnyResource', [$environment])
-                                            <a class="button" href="{{ route('project.resource.create', ['project_uuid' => $project->uuid, 'environment_uuid' => $environment->uuid]) }}">
-                                                {{ $project->name }} / {{ $environment->name }}
-                                            </a>
-                                            @endcan
-                                        @endforeach
-                                    @endforeach
-                                    @can('create', App\Models\Server::class)
-                                        <a class="button" href="{{ route('server.create') }}">Connect a server</a>
-                                    @endcan
-                                    @if ($serverProjects->isEmpty())
-                                        <a class="button" href="{{ route('project.index') }}">Go to projects</a>
-                                    @endif
-                                </div>
-                            </details>
-                        @endcan
+                            @endif
+                        </details>
+                        <p data-openstead-price role="status" class="text-sm"></p>
                         <div class="flex flex-wrap gap-2">
-                            <button class="button" type="button" data-openstead-review-back>Edit settings</button>
-                            <button class="button" type="submit" name="intent" value="save">Save draft</button>
                             <button class="button button-highlighted" type="submit" name="intent" value="deploy" hidden>Deploy</button>
+                            <button class="button" type="submit" name="intent" value="save">Save draft</button>
                         </div>
-                    </section>
+                    </div>
                 </form>
                 <p data-openstead-managed-error role="alert" tabindex="-1" class="mt-3 text-sm text-error" hidden></p>
                 <button data-openstead-deploy-draft class="button button-highlighted mt-3" type="button" hidden>Deploy draft</button>
@@ -204,7 +195,7 @@
                     <button data-deployment-retry type="button" class="button" hidden>Retry status</button>
                     <a data-deployment-open class="button button-highlighted" target="_blank" rel="noopener noreferrer" hidden>Open app</a>
                 </section>
-                <a data-openstead-managed-finished class="button mt-3" href="{{ $deployments }}" hidden>Create another resource</a>
+                <a data-openstead-managed-finished data-openstead-resource-link class="button mt-3" href="{{ $deployments }}" hidden>Create another resource</a>
             </div>
         </section>
     @endif

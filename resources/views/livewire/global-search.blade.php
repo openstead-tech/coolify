@@ -171,8 +171,10 @@
             if (this.isLoadingInitialData) this.showLoadingSpinner = true;
         }, 150);
         $wire.openSearchModal().then(() => {
-            this.allSearchableItems = $wire.allSearchableItems || [];
-            this.creatableItems = $wire.creatableItems || [];
+            this.allSearchableItems = ($wire.allSearchableItems || []).filter(item => item.type !== 'server');
+            this.creatableItems = ($wire.creatableItems || []).filter(item =>
+                !['server', 'private-key', 'github-app', 'canvas'].includes(item.type)
+                && !['Applications', 'Databases', 'Services'].includes(item.category));
             clearTimeout(this.spinnerTimer);
             this.isLoadingInitialData = false;
             this.showLoadingSpinner = false;
@@ -257,7 +259,7 @@
             }
 
             const exactMatchCommands = [
-                'new project', 'new server', 'new team', 'new storage', 'new s3',
+                'new project', 'new team', 'new storage', 'new s3',
                 'new private key', 'new privatekey', 'new key',
                 'new github app', 'new github', 'new source', 'new canvas',
                 'new public', 'new public git', 'new public repo', 'new public repository',
@@ -373,8 +375,8 @@
                 if (value) {
                     // Close search modal first
                     this.closeModal();
-                    if (value === 'server') {
-                        window.location.href = '/servers/new';
+                    if (value === 'project') {
+                        window.location.href = @js(route('onboarding'));
                         return;
                     }
                     // Open the specific resource modal after a short delay

@@ -1,7 +1,8 @@
 <div>
-    <x-slot:title>
-        {{ $title }} | Coolify
-    </x-slot>
-
-    <livewire:server.create :selected-type="$type" :selected-token-uuid="$token_uuid" />
+    <x-slot:title>Openstead Managed</x-slot>
+    <x-empty title="Openstead Managed" description="Openstead operates the servers for your deployments." icon-name="servers">
+        <x-slot:contents>
+            <a href="{{ route('onboarding') }}" class="button button-highlighted">Import a repository</a>
+        </x-slot:contents>
+    </x-empty>
 </div>

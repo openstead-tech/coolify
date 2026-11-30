@@ -1,13 +1,16 @@
-export function githubPicker(root, { request, post, kind, onChange }) {
+export function githubPicker(root, { request, post, kind, onChange, onSelect }) {
     const field = name => root.querySelector(`[data-github-${name}]`);
     const status = field("status");
     const connect = field("connect");
     const account = field("account");
     const repository = field("repository");
-    const branch = field("branch");
+    const form = root.closest("form");
+    const branch = form.querySelector("[data-github-branch]");
+    const filter = field("filter");
+    const list = field("list");
     const previous = field("previous");
     const next = field("next");
-    const moreBranches = field("more-branches");
+    const moreBranches = form.querySelector("[data-github-more-branches]");
     let workspace;
     let canConnect;
     let identity;
@@ -44,8 +47,42 @@ export function githubPicker(root, { request, post, kind, onChange }) {
         return `/api/v1/workspaces/${encodeURIComponent(workspace)}/github`;
     }
 
+    function renderRepositories() {
+        const search = filter.value.trim().toLowerCase();
+        list.replaceChildren();
+        for (const repo of repositories.filter(repo => repo.fullName.toLowerCase().includes(search))) {
+            const row = document.createElement("li");
+            row.className = "flex flex-wrap items-center justify-between gap-2 p-3";
+            const label = document.createElement("span");
+            label.className = "min-w-0 break-all text-sm";
+            label.textContent = `${repo.fullName} · ${repo.private ? "Private" : "Public"}`;
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "button";
+            button.textContent = "Import";
+            button.setAttribute("aria-label", `Import ${repo.fullName}`);
+            button.addEventListener("click", async () => {
+                repository.value = String(repo.id);
+                onSelect();
+                try {
+                    await loadBranches();
+                } catch (error) {
+                    failure(error);
+                }
+            });
+            row.append(label, button);
+            list.append(row);
+        }
+        field("empty").hidden = !repositories.length || !!list.children.length;
+    }
+
+    filter.addEventListener("input", renderRepositories);
+
     async function loadRepositories() {
         const signal = begin();
+        repositories = [];
+        filter.value = "";
+        renderRepositories();
         optionList(repository, [], "Select a repository");
         branch.replaceChildren();
         moreBranches.hidden = true;
@@ -58,6 +95,7 @@ export function githubPicker(root, { request, post, kind, onChange }) {
             value: String(repo.id),
             name: `${repo.fullName} · ${repo.private ? "Private" : "Public"}`,
         })), "Select a repository");
+        renderRepositories();
         field("pagination").hidden = page === 1 && !result.nextPage;
         previous.disabled = page === 1;
         next.disabled = !result.nextPage;
@@ -72,7 +110,7 @@ export function githubPicker(root, { request, post, kind, onChange }) {
         const signal = begin();
         const repo = selectedRepository();
         if (!append) {
-            branch.replaceChildren();
+            branch.replaceChildren(...(repo?.defaultBranch ? [new Option(repo.defaultBranch, repo.defaultBranch)] : []));
             moreBranches.hidden = true;
         }
         locked(repo ? "Loading branches…" : "");
@@ -129,6 +167,7 @@ export function githubPicker(root, { request, post, kind, onChange }) {
     moreBranches.addEventListener("click", () => { void loadBranches(true).catch(failure); });
 
     return {
+        get selection() { return selectedRepository(); },
         get source() {
             const selected = selectedRepository();
             return selected && branch.value ? { repository: selected.url, branch: branch.value } : null;

@@ -15,7 +15,7 @@ class RequestError extends Error {
 }
 
 async function request(path, options) {
-    const response = await fetch(api + path, { ...options, credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(15000) });
+    const response = await fetch(api + path, { ...options, credentials: "same-origin", cache: "no-store", signal: options?.signal ? AbortSignal.any([options.signal, AbortSignal.timeout(15000)]) : AbortSignal.timeout(15000) });
     const body = await response.json().catch(() => null);
     if (!response.ok || !body) throw new RequestError(response.status, body);
     return body;
@@ -50,13 +50,15 @@ function install(root) {
     const finished = root.querySelector("[data-openstead-managed-finished]");
     const deployDraft = root.querySelector("[data-openstead-deploy-draft]");
     const progress = root.querySelector("[data-openstead-deployment-progress]");
+    const sourceStep = root.querySelector("[data-openstead-source]");
     const configurationStep = root.querySelector("[data-openstead-configuration]");
-    const review = root.querySelector("[data-openstead-review]");
-    const reviewButton = root.querySelector("[data-openstead-review-next]");
-    const reviewField = name => review.querySelector(`[data-review-${name}]`);
+    const heading = root.querySelector("[data-openstead-heading]");
+    const continueButton = root.querySelector("[data-openstead-continue]");
     const field = name => create.elements.namedItem(name);
-    const draft = field("intent")[0];
-    const deploy = field("intent")[1];
+    const draft = create.querySelector('[value="save"]');
+    const deploy = create.querySelector('[value="deploy"]');
+    const firstHeading = heading.textContent;
+    let configuring = !hasSource;
     let overview;
     let loading = false;
     let requestedWorkspace;
@@ -64,7 +66,7 @@ function install(root) {
     let priceCheck = 0;
     const requestKeys = new Map();
     const githubRoot = root.querySelector("[data-github-picker]");
-    const github = githubRoot && githubPicker(githubRoot, { request, post, kind, onChange: preferences });
+    const github = githubRoot && githubPicker(githubRoot, { request, post, kind, onChange: preferences, onSelect: showConfiguration });
     const returning = new URLSearchParams(location.search);
     let tracking = {
         workspaceId: returning.get("workspace"),
@@ -74,7 +76,7 @@ function install(root) {
     if (!recordId.test(tracking.workspaceId) || !recordId.test(tracking.serviceId) ||
         (tracking.deploymentId && !recordId.test(tracking.deploymentId))) tracking = null;
 
-    const returnWorkspace = tracking?.workspaceId ?? (returning.get("github") ? returning.get("workspace") : "");
+    const returnWorkspace = tracking?.workspaceId ?? (recordId.test(returning.get("workspace")) ? returning.get("workspace") : "");
     const servicePath = ({ workspaceId, serviceId }) => `/api/v1/workspaces/${workspaceId}/services/${serviceId}`;
 
     function showService(service, workspaceId) {
@@ -86,6 +88,7 @@ function install(root) {
         if (service.deploymentId) url.searchParams.set("deployment", service.deploymentId);
         history.replaceState(history.state, "", url);
         create.hidden = true;
+        heading.textContent = service.deploymentId ? "Deployment" : "Saved draft";
         finished.hidden = false;
         deployDraft.hidden = !!service.deploymentId || deploy.hidden || service.status !== "draft";
         status.textContent = service.deploymentId ? service.name : `Saved ${service.name} as a draft in Openstead.`;
@@ -116,18 +119,53 @@ function install(root) {
             field("image").required = source === "image";
             field("image").disabled = source !== "image";
         }
-        if (source === "github" && github.source && (!field("name").value || field("name").value === lastSuggestedName)) {
-            const repository = github.source.repository.split("/").filter(Boolean).at(-1) ?? "";
-            lastSuggestedName = repository.replace(/\.git$/i, "").toLowerCase()
-                .replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 63);
-            field("name").value = lastSuggestedName;
+        if (source === "github" && github.selection) {
+            const repository = github.selection.fullName.split("/").at(-1);
+            const suggested = repository.toLowerCase().replace(/[^a-z0-9-]+/g, "-")
+                .replace(/^-+|-+$/g, "").slice(0, 63);
+            if (suggested !== lastSuggestedName && (!field("name").value || field("name").value === lastSuggestedName)) {
+                field("name").value = suggested;
+            }
+            lastSuggestedName = suggested;
         }
-        reviewButton.disabled = loading || (!newProject && !environments.length) || (source === "github" && !github.source);
-        draft.disabled = deploy.disabled = reviewButton.disabled;
+        field("projectName").placeholder = field("name").value || "Defaults to the service name";
+        if (hasSource) {
+            continueButton.hidden = source === "github";
+            root.querySelector("[data-openstead-branch]").hidden = source !== "github";
+        }
+        draft.disabled = deploy.disabled = loading || (!newProject && !environments.length)
+            || (source === "github" && !github.source);
+    }
+
+    function showSource() {
+        configuring = !hasSource;
+        sourceStep.hidden = !hasSource;
+        configurationStep.hidden = hasSource;
+        heading.textContent = firstHeading;
+    }
+
+    function showConfiguration() {
+        if (loading || !overview || configuring) return;
+        const method = field("sourceType").value;
+        for (const input of sourceStep.querySelectorAll("input")) {
+            if (!input.disabled && !input.reportValidity()) return;
+        }
+        if (method === "github" && !github.selection) return;
+        const sourceLabel = root.querySelector("[data-openstead-source-label]");
+        sourceLabel.textContent = method === "github" ? github.selection.fullName
+            : method === "image" ? field("image").value : field("repository").value;
+        root.querySelector("[data-openstead-selected-source]").hidden = false;
+        configuring = true;
+        sourceStep.hidden = true;
+        configurationStep.hidden = false;
+        heading.textContent = kind === "web" ? "Configure project" : firstHeading;
+        heading.focus();
+        preferences();
     }
 
     async function overviewFor(workspace = "") {
         requestedWorkspace = workspace;
+        showSource();
         signIn.hidden = true;
         create.hidden = true;
         retry.hidden = true;
@@ -157,10 +195,10 @@ function install(root) {
             }
             if (!writable.some(({ id }) => id === overview.selected)) return overviewFor(writable[0].id);
             if (overview.accessError) throw new Error(overview.accessError);
-            options(field("project"), [{ id: "new", name: "Create a project" }, ...overview.projects], field("project").value);
+            options(field("project"), [{ id: "new", name: "Create a project" }, ...overview.projects], "new");
             options(field("workspace"), writable, overview.selected);
             options(field("region"), overview.catalog.regions.map(region => region.id === "auto"
-                ? { ...region, name: "Automatic placement" } : region), field("region").value);
+                ? { ...region, name: "Automatic placement" } : region), "auto");
             if (field("plan") && overview.catalog.billingModel === "hobby_pro") {
                 const { plans, defaults } = overview.catalog;
                 options(field("plan"), plans
@@ -185,6 +223,13 @@ function install(root) {
             if (githubResult === "cancelled") status.textContent = [status.textContent, "GitHub connection cancelled."].filter(Boolean).join(" ");
             preferences();
             create.hidden = false;
+            root.querySelector("[data-openstead-workspace]").hidden = writable.length === 1;
+            for (const link of document.querySelectorAll("[data-openstead-resource-link]")) {
+                const url = new URL(link.href);
+                url.searchParams.set("workspace", overview.selected);
+                link.href = url.href;
+            }
+            void displayPrice(overview.selected);
             if (github) void github.load(overview.selected, overview.workspace.role);
         } catch (failure) {
             if (failure.status !== 401) {
@@ -206,7 +251,6 @@ function install(root) {
         try {
             await callback();
         } catch (failure) {
-            if (!review.hidden) edit();
             error.textContent = failure.message;
             error.hidden = false;
             error.focus();
@@ -227,12 +271,6 @@ function install(root) {
             await overviewFor(returnWorkspace);
         });
     });
-    function edit() {
-        review.hidden = true;
-        configurationStep.hidden = false;
-        reviewButton.focus();
-    }
-
     async function reviewPrice(workspace) {
         if (overview.catalog.billingModel !== "hobby_pro") {
             const { plans, databasePlans, defaults } = overview.catalog;
@@ -253,28 +291,11 @@ function install(root) {
         return `Workspace plan: ${plan.name}${amount}. Deployment is subject to its included limits.`;
     }
 
-    function showReview() {
-        if (reviewButton.disabled || !create.reportValidity()) return;
-        const name = field("name").value.trim();
-        const project = field("project").value === "new"
-            ? field("projectName").value.trim() || name
-            : field("project").selectedOptions[0].textContent;
-        reviewField("service").textContent = name;
-        reviewField("project").textContent = project;
-        if (hasSource) {
-            const method = field("sourceType").value;
-            const source = method === "github" ? github.source : method === "image" ? null
-                : { repository: field("repository").value, branch: field("branch").value || "main" };
-            reviewField("source-row").hidden = false;
-            reviewField("source").textContent = source ? `${source.repository} · ${source.branch}` : field("image").value;
-        }
-        configurationStep.hidden = true;
-        review.hidden = false;
-        review.querySelector("h2").focus();
-        const price = reviewField("price");
+    function displayPrice(workspace) {
+        const price = root.querySelector("[data-openstead-price]");
         price.textContent = "Loading pricing…";
         const check = ++priceCheck;
-        void reviewPrice(overview.selected).then(value => {
+        void reviewPrice(workspace).then(value => {
             if (check === priceCheck) price.textContent = value;
         }, error => {
             if (check !== priceCheck) return;
@@ -299,29 +320,52 @@ function install(root) {
         });
     });
 
-    reviewButton.addEventListener("click", showReview);
-    root.querySelector("[data-openstead-review-back]").addEventListener("click", edit);
+    continueButton.addEventListener("click", showConfiguration);
+    root.querySelector("[data-openstead-change-source]").addEventListener("click", () => {
+        showSource();
+        heading.focus();
+    });
+    const variableRows = root.querySelector("[data-openstead-variables]");
+    const addVariable = root.querySelector("[data-openstead-add-variable]");
+    addVariable?.addEventListener("click", () => {
+        const row = root.querySelector("[data-openstead-variable-template]").content.firstElementChild.cloneNode(true);
+        variableRows.append(row);
+        addVariable.disabled = variableRows.children.length >= 100;
+        row.querySelector("[data-variable-remove]").addEventListener("click", () => {
+            row.remove();
+            addVariable.disabled = false;
+            addVariable.focus();
+        });
+        row.querySelector("[data-variable-key]").focus();
+    });
+    create.addEventListener("invalid", event => {
+        const details = event.target.closest("details");
+        if (details) details.open = true;
+    }, true);
     retry.addEventListener("click", () => { void run(() => overviewFor(requestedWorkspace)); });
     field("workspace").addEventListener("change", () => {
         void run(() => overviewFor(field("workspace").value));
     });
+    field("name").addEventListener("input", preferences);
     for (const name of ["project", "sourceType"]) field(name)?.addEventListener("change", preferences);
     create.addEventListener("submit", event => {
         event.preventDefault();
-        if (review.hidden) {
-            showReview();
-            return;
-        }
+        if (!configuring || loading || draft.disabled) return;
         const form = Object.fromEntries(new FormData(create));
         const launch = event.submitter?.value === "deploy" && !deploy.hidden;
+        const variables = Array.from(variableRows?.children ?? [], row => ({
+            key: row.querySelector("[data-variable-key]").value,
+            value: row.querySelector("[data-variable-value]").value,
+        }));
         if (form.sourceType === "github" && !github.source) return;
         const workspace = "/api/v1/workspaces/" + encodeURIComponent(overview.selected);
         const githubSource = form.sourceType === "github" ? github.source : null;
         draft.disabled = deploy.disabled = true;
 
-        function save(collection, payload) {
+        async function save(collection, payload) {
             const requestPath = workspace + "/" + collection;
-            const fingerprint = JSON.stringify([requestPath, payload]);
+            const bytes = new TextEncoder().encode(JSON.stringify([requestPath, payload]));
+            const fingerprint = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))).join(",");
             if (!requestKeys.has(fingerprint)) requestKeys.set(fingerprint, crypto.randomUUID());
             return post(requestPath, payload, requestKeys.get(fingerprint));
         }
@@ -355,13 +399,23 @@ function install(root) {
                 }
             }
             const { service } = await save("services", {
-                projectId, environmentId, name, kind, configuration, deploy: launch,
+                projectId, environmentId, name, kind, configuration, variables, deploy: launch,
             });
+            variableRows?.replaceChildren();
+            requestKeys.clear();
             showService(service, overview.selected);
         });
     });
     void run(() => overviewFor(returnWorkspace));
 }
 
-const page = document.querySelector("[data-openstead-managed]");
-if (page) install(page);
+const installed = new WeakSet();
+function installOnboarding() {
+    const page = document.querySelector("[data-openstead-managed]");
+    if (!page || installed.has(page)) return;
+    installed.add(page);
+    install(page);
+}
+
+installOnboarding();
+document.addEventListener("livewire:navigated", installOnboarding);
