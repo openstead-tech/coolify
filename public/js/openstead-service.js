@@ -119,6 +119,7 @@ function install(root) {
         ])];
         const appURL = safeURL(service.url);
         if (appURL && website.has(service.kind)) destination.push(link(new URL(appURL).host, appURL));
+        if (website.has(service.kind)) destination.push(link("Manage domains", href("domains")));
         if (service.runtimeDetail) destination.push(note(service.runtimeDetail));
         const name = writable ? field("name", "Name", { value: service.name, required: true })
             : values([["Name", service.name]]);
@@ -351,19 +352,100 @@ function install(root) {
 
     async function domains() {
         const data = await read("/domains");
-        panel.replaceChildren();
-        if (!data.items.length) panel.append(note("No custom domains."));
-        for (const item of data.items) {
-            const wrapper = createElement("section", null, "space-y-2");
-            wrapper.append(title(item.name), values([["DNS status", item.status], ["Certificate", item.certificateStatus]]),
-                table(["Type", "Name", "Value"], item.records.map(record => [record.type, record.name, record.value])));
-            if (item.detail) wrapper.append(note(item.detail));
-            if (writable && workerOnline) wrapper.append(button("Verify DNS", () =>
-                save("POST", "/domains/" + item.id + "/verify", {}, "Verification queued.", domains)));
-            panel.append(wrapper);
+        const canEdit = writable && !service.archived;
+        const publicURL = safeURL(data.platformUrl);
+        const active = item => item.status === "verified" && item.certificateStatus === "issued";
+        const labels = {
+            pending: "Pending", verifying: workerOnline ? "Checking" : "Awaiting worker", verified: "Verified",
+            error: "Needs attention", deleting: "Removing", issued: "Active",
+        };
+        const actions = (...controls) => {
+            const group = createElement("div", null, "flex flex-wrap gap-2");
+            group.append(...controls);
+            return group;
+        };
+        const refresh = button("Refresh status", () => void run(async () => {
+            await domains();
+            status.textContent = "Domain status refreshed.";
+        }));
+        const hostname = publicURL ? new URL(publicURL).hostname : "";
+        const platformAddress = publicURL && data.platformEnabled
+            ? link(hostname, publicURL)
+            : note(hostname || "Deploy this service to get an Openstead address.");
+        platformAddress.classList.add("normal-case!", "break-all");
+        const platform = settingsCard("Openstead subdomain", "resource-platform-domain", platformAddress);
+        const platformBody = platform.querySelector(".application-settings-section-body");
+        if (publicURL) platformBody.append(note(data.platformEnabled ? "Enabled" : "Disabled"));
+        const platformBusy = ["queued", "running"].includes(data.platformStatus);
+        if (platformBusy) platformBody.append(note("Updating the Openstead subdomain…"));
+        if (data.platformError) platformBody.append(note(data.platformError));
+        if (publicURL && canEdit && workerOnline && !platformBusy) {
+            const toggle = button(data.platformEnabled ? "Disable subdomain" : "Enable subdomain", () => {
+                if (data.platformEnabled && !confirm("Disable the Openstead subdomain? Your custom domains will remain active.")) return;
+                save("PATCH", "", { configuration: { platformDomainEnabled: !data.platformEnabled } },
+                    "Subdomain update queued.", domains);
+            });
+            toggle.disabled = data.platformEnabled && !data.items.some(active);
+            platformBody.append(toggle);
+            if (toggle.disabled) platformBody.append(note("Activate HTTPS on a custom domain before disabling the Openstead subdomain."));
         }
-        if (writable) panel.append(form([field("name", "Domain", { required: true })], "Add domain",
-            data => save("POST", "/domains", data, "Domain added.", domains)));
+        platform.querySelector("header").append(refresh);
+        panel.replaceChildren(platform);
+        if (canEdit) {
+            const input = field("name", "Hostname", { required: true });
+            Object.assign(input.querySelector("input"), {
+                placeholder: "app.example.com", maxLength: 254, autocomplete: "off", spellcheck: false,
+            });
+            panel.append(settingsCard("Add a custom domain", "resource-add-domain",
+                form([input, note("Enter a domain or subdomain you own, such as example.com or app.example.com.")],
+                    "Add domain", ({ name }) => save("POST", "/domains", { name: name.trim() },
+                        "Domain added. Follow the DNS instructions below.", domains))));
+        }
+        if (!data.items.length) panel.append(note("No custom domains yet."));
+        for (const item of data.items) {
+            const details = settingsCard(item.name, "resource-domain-" + item.id,
+                values([["DNS", labels[item.status] ?? item.status], ["HTTPS", labels[item.certificateStatus] ?? item.certificateStatus]]));
+            const body = details.querySelector(".application-settings-section-body");
+            if (item.detail) body.append(note(item.detail));
+            if (item.status !== "deleting") {
+                const records = item.records.filter(record => record.type === "TXT" || item.target);
+                if (item.ipv4) records.push({ type: "A", name: item.name, value: item.ipv4 });
+                const dns = createElement("details", null, "space-y-2");
+                dns.open = !active(item);
+                dns.append(createElement("summary", "DNS records", "cursor-pointer text-sm font-semibold"),
+                    note(item.target
+                        ? "Add the TXT record to prove ownership. For routing, use either the CNAME or the A record in DNS-only mode. For a root domain, use the A record or a flattened CNAME if your provider supports it."
+                        : "Add the TXT record to prove ownership. Deploy this service to get its routing record."),
+                    table(["Type", "Name", "Value", ""], records.map(record => {
+                        const copy = button("Copy value", () => void run(async () => {
+                            await navigator.clipboard.writeText(record.value);
+                            status.textContent = `${record.type} record value copied.`;
+                        }));
+                        copy.setAttribute("aria-label", `Copy ${record.type} value for ${item.name}`);
+                        return [record.type, record.name, record.value, copy];
+                    })));
+                body.append(dns);
+                const controls = [];
+                const domainURL = safeURL("https://" + item.name);
+                if (active(item) && domainURL) {
+                    const visit = link("Open domain", domainURL);
+                    visit.target = "_blank";
+                    visit.rel = "noopener noreferrer";
+                    controls.push(visit);
+                }
+                if (canEdit && workerOnline && data.available && item.status !== "verifying") {
+                    controls.push(button("Verify DNS", () => save("POST", "/domains/" + item.id + "/verify",
+                        {}, "Verification queued.", domains)));
+                }
+                if (canEdit) controls.push(button("Remove domain", () => {
+                    if (!confirm(`Remove ${item.name} from this service?`)) return;
+                    save("DELETE", "/domains/" + item.id, { confirm: item.name }, "Domain removal queued.", domains);
+                }));
+                if (controls.length) body.append(actions(...controls));
+            }
+            panel.append(details);
+        }
+        if (data.items.length && !workerOnline) panel.append(note("DNS checks and route changes resume when the deployment worker is available."));
     }
 
     async function backups() {
@@ -502,16 +584,17 @@ function install(root) {
 
     async function previews() {
         const data = await read("/previews");
-        panel.replaceChildren(table(["Pull request", "Branch", "Status", "Expires", "Resource"], data.items.map(item => [
+        panel.replaceChildren(table(["Pull request", "Branch", "Status", "Expires", "Preview URL", "Resource"], data.items.map(item => [
             "#" + item.pullRequest, item.branch, item.status, date.format(new Date(item.expiresAt)),
-            item.serviceId ? link("Open preview", urlFor("/onboarding", {
+            item.status === "live" && safeURL(item.url) ? link(new URL(item.url).hostname, item.url) : "—",
+            item.serviceId ? link("Preview settings", urlFor("/onboarding", {
                 step: "openstead-service", workspace: workspaceId, service: item.serviceId,
             })) : "—",
         ]), data.reason ?? "No previews yet."));
         if (!writable || !workerOnline) return;
         panel.append(form([field("pullRequest", "Pull request number", { required: true, type: "number" })],
             "Create preview", ({ pullRequest }) => save("POST", "/previews", { pullRequest: Number(pullRequest) },
-                previews, "Preview requested.")));
+                "Preview requested.", previews)));
     }
 
     async function security() {
