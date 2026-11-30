@@ -19,6 +19,7 @@ class OpensteadSession
 
     public static function authenticate(Request $request): void
     {
+        abort_if(config('openstead.preview_only') && ! self::enabled(), 503, 'Openstead sign-in is unavailable.');
         if (! self::enabled() || ! $request->hasSession() || $request->attributes->get('openstead.checked')) {
             return;
         }
@@ -55,6 +56,15 @@ class OpensteadSession
             abort(503, 'Openstead sign-in is unavailable.');
         }
 
+        $accountEmail = $response->json('email');
+        if (config('openstead.preview_only')) {
+            abort_unless(
+                is_string($accountEmail) && in_array(strtolower($accountEmail), config('openstead.preview_emails', []), true),
+                403,
+                'This Openstead account has not been invited to the V3 preview.'
+            );
+        }
+
         // Reserved aliases cannot collide with native accounts by matching a customer email.
         $email = 'openstead-'.$response->json('id').'@accounts.invalid';
         $user = User::where('email', $email)->first() ?? User::firstOrCreate(['email' => $email], [
@@ -67,7 +77,7 @@ class OpensteadSession
         }
         $guard->setUser($user);
         $request->attributes->set('openstead.identity', [
-            'email' => $response->json('email'),
+            'email' => $accountEmail,
             'name' => $response->json('name'),
         ]);
     }
