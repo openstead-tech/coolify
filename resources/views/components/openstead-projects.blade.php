@@ -10,7 +10,6 @@
         @else
             <h1 id="openstead-projects-title">Projects</h1>
         @endif
-        <a data-project-back href="{{ route('project.index') }}" class="button" hidden>All projects</a>
         <div class="flex flex-wrap items-center gap-2">
             <div data-project-canvas data-from="{{ $dashboard ? 'dashboard' : 'projects' }}" hidden>
                 <x-canvas-view-toggle :views="['list' => ['List view', 'unordered-list']]"

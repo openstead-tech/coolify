@@ -25,7 +25,7 @@
                 <span class="hidden text-neutral-400 xl:inline" aria-hidden="true">/</span>
                 <a data-resource-project class="min-w-0 truncate rounded-md px-2 py-1.5 font-semibold hover:bg-neutral-100 dark:hover:bg-white/5" href="{{ route('project.index') }}">Projects</a>
                 <span class="text-neutral-400" aria-hidden="true">/</span>
-                <span data-resource-environment class="min-w-0 truncate px-1 text-neutral-500 dark:text-fg-dim"></span>
+                <a data-resource-environment class="min-w-0 truncate px-1 text-neutral-500 hover:underline dark:text-fg-dim"></a>
                 <span class="hidden text-neutral-400 xl:inline" aria-hidden="true">/</span>
                 <span data-resource-crumb-name class="hidden min-w-0 truncate px-1 font-semibold xl:inline"></span>
                 <span data-resource-badge class="ml-1 inline-flex shrink-0 items-center gap-1.5 text-xs">

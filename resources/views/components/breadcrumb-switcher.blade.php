@@ -1,4 +1,4 @@
-@props(['label', 'items', 'title', 'uuid' => null])
+@props(['label' => '', 'items' => [], 'title', 'uuid' => null, 'client' => null])
 
 @php
     $href = collect($items)->firstWhere('active', true)['href'] ?? null;
@@ -9,14 +9,15 @@
     @click.outside="open = false">
     <div class="flex h-8 min-w-0 items-center gap-1">
         <div class="flex h-8 min-w-0 items-center rounded-md opacity-70 transition-[background-color,opacity] hover:bg-neutral-100 hover:opacity-100 dark:hover:bg-white/[0.05]">
-            <a href="{{ $href }}" {{ wireNavigate() }} title="Go to {{ strtolower(str($title)->singular()) }}"
+            <a @if ($client) x-bind:href="{{ $client }}.href" @else href="{{ $href }}" {{ wireNavigate() }} @endif
+                title="Go to {{ strtolower(str($title)->singular()) }}"
                 class="flex h-8 min-w-0 items-center pr-1 pl-2">
                 <span class="min-w-0 truncate font-semibold text-black dark:text-fg"
-                    x-text="nameOf(@js($uuid), @js($label))">{{ $label }}</span>
+                    @if ($client) x-text="{{ $client }}.name" @else x-text="nameOf(@js($uuid), @js($label))" @endif>{{ $label }}</span>
             </a>
             <button type="button"
                 @click="open = !open; if (open) { search = ''; $nextTick(() => $refs.search.focus()) }"
-                title="Switch resource" class="flex h-8 shrink-0 items-center px-0.5">
+                title="{{ $client ? 'Switch '.strtolower(str($title)->singular()) : 'Switch resource' }}" class="flex h-8 shrink-0 items-center px-0.5">
                 <svg class="size-4 shrink-0 text-neutral-400 dark:text-fg-faint" viewBox="0 0 24 24" fill="none">
                     <path d="M8 9l4-4 4 4M8 15l4 4 4-4" stroke="currentColor" stroke-width="1.6"
                         stroke-linecap="round" stroke-linejoin="round" />
@@ -40,6 +41,14 @@
         <div class="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-neutral-400 dark:text-fg-faint">
             {{ $title }}
         </div>
+        @if ($client)
+            <template x-for="item in {{ $client }}.items.filter(item => item.name.toLowerCase().includes(search.toLowerCase()))" :key="item.id">
+                <a :href="item.href" @click="open = false" class="listbox-option"
+                    :class="item.id === {{ $client }}.id ? 'bg-neutral-100 font-medium text-black dark:bg-white/[0.07] dark:text-fg' : ''">
+                    <span class="min-w-0 flex-1 truncate" x-text="item.name"></span>
+                </a>
+            </template>
+        @else
         @foreach ($items as $item)
             <a href="{{ $item['href'] }}" {{ wireNavigate() }} @click="open = false"
                 x-show="nameOf(@js($item['uuid'] ?? null), @js($item['label'])).toLowerCase().includes(search.toLowerCase())"
@@ -48,5 +57,6 @@
                     x-text="nameOf(@js($item['uuid'] ?? null), @js($item['label']))">{{ $item['label'] }}</span>
             </a>
         @endforeach
+        @endif
     </div>
 </div>

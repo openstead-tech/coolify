@@ -5,9 +5,11 @@
     @php
         $workspace = request()->query('workspace');
         $project = request()->query('project');
+        $environment = request()->query('environment');
         $scope = array_filter([
             'workspace' => is_string($workspace) && \Illuminate\Support\Str::isUuid($workspace) ? $workspace : null,
             'project' => is_string($project) && \Illuminate\Support\Str::isUuid($project) ? $project : null,
+            'environment' => is_string($environment) && \Illuminate\Support\Str::isUuid($environment) ? $environment : null,
         ]);
         $list = route(request()->query('from') === 'projects' ? 'project.index' : 'dashboard', $scope);
     @endphp

@@ -1,60 +1,85 @@
+@php($managed = $managed ?? false)
 <div>
+    @unless ($managed)
     <x-slot:title>
         {{ data_get_str($environment, 'name')->limit(10) }} > Resources | Coolify
     </x-slot>
-    <div x-data="resourceIndex()" class="w-full">
+    @endunless
+    <div x-data="resourceIndex()" class="w-full" @if ($managed) data-openstead-project-detail wire:ignore @endif>
+        @if ($managed)
+            @include('livewire.project.partials.openstead-project-session')
+            @include('livewire.project.partials.openstead-project-settings', ['scope' => 'environment'])
+            <div x-cloak x-show="ready && !editing">
+        @endif
         <header class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div class="min-w-0">
                 <div class="flex min-w-0 items-center gap-1.5">
-                    <h1 class="truncate text-[24px]! leading-7! font-semibold! tracking-tight!">{{ $environment->name }}</h1>
-                    @can('update', $project)
-                        <a href="{{ route('project.environment.edit', ['project_uuid' => $project->uuid, 'environment_uuid' => $environment->uuid]) }}"
+                    <h1 class="truncate text-[24px]! leading-7! font-semibold! tracking-tight!" @if ($managed) x-text="environment?.name" @endif>@unless ($managed){{ $environment->name }}@endunless</h1>
+                    @if ($managed || auth()->user()->can('update', $project))
+                        <a @if ($managed)
+                            x-show="canEdit" :href="settingsHref"
+                            @else
+                            href="{{ route('project.environment.edit', ['project_uuid' => $project->uuid, 'environment_uuid' => $environment->uuid]) }}"
                             {{ wireNavigate() }}
+                            @endif
                             class="flex size-7 shrink-0 items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-black dark:text-fg-faint dark:hover:bg-white/[0.06] dark:hover:text-fg"
                             title="Environment settings"
-                            aria-label="Open settings for {{ $environment->name }}">
+                            @if ($managed) :aria-label="`Open settings for ${environment?.name}`"
+                            @else aria-label="Open settings for {{ $environment->name }}" @endif>
                             <x-reicon name="settings" class="size-4" />
                         </a>
-                    @endcan
+                    @endif
                 </div>
                 <p class="mt-1 text-[13px] text-neutral-500 dark:text-fg-dim">
                     <span x-text="`${resources.length} ${resources.length === 1 ? 'resource' : 'resources'}`"></span>
-                    in <a href="{{ route('project.show', ['project_uuid' => $project->uuid]) }}" {{ wireNavigate() }}
+                    in <a
+                        @if ($managed) :href="projectHref" x-text="project?.name"
+                        @else href="{{ route('project.show', ['project_uuid' => $project->uuid]) }}" {{ wireNavigate() }}
+                        title="Show all environments in {{ $project->name }}" @endif
                         class="font-medium text-neutral-700 underline-offset-2 hover:text-black hover:underline dark:text-fg dark:hover:text-white"
-                        title="Show all environments in {{ $project->name }}">{{ $project->name }}</a>
+                        >@unless ($managed){{ $project->name }}@endunless</a>
                 </p>
             </div>
             <div class="flex flex-wrap items-center gap-2 sm:shrink-0">
-                @if ($environment->isEmpty())
+                @if ($managed)
+                    <div x-show="!resources.length">
+                        <x-canvas-view-toggle data-openstead-project-canvas :views="['list' => ['List view', 'unordered-list']]" :canvas-url="route('dashboard.canvas')" />
+                    </div>
+                @elseif ($environment->isEmpty())
                     {{-- The list toolbar (with its canvas switch) is hidden when there are no resources. --}}
                     <x-canvas-view-toggle :views="['list' => ['List view', 'unordered-list']]"
                         :canvas-url="route('project.environment.canvas', ['project_uuid' => $project->uuid, 'environment_uuid' => $environment->uuid])" />
                 @endif
-                <a href="{{ route('shared-variables.environment.show', ['project_uuid' => $project->uuid, 'environment_uuid' => $environment->uuid]) }}"
-                    {{ wireNavigate() }}
+                <a @if ($managed) :href="sharedVariablesHref"
+                    @else href="{{ route('shared-variables.environment.show', ['project_uuid' => $project->uuid, 'environment_uuid' => $environment->uuid]) }}"
+                    {{ wireNavigate() }} @endif
                     class="button whitespace-nowrap"
                     title="Shared variables for this environment"
-                    aria-label="Shared variables for {{ $environment->name }}">
+                    @if ($managed) :aria-label="`Shared variables for ${environment?.name}`"
+                    @else aria-label="Shared variables for {{ $environment->name }}" @endif>
                     <x-reicon name="variables" class="size-3.5" />
                     Shared variables
                 </a>
-                @can('createAnyResource', [$environment])
-                    <a href="{{ route('onboarding', ['step' => 'openstead-deploy']) }}"
+                @if ($managed || auth()->user()->can('createAnyResource', [$environment]))
+                    <a @if ($managed) x-show="canEdit" :href="addResourceHref"
+                        @else href="{{ route('onboarding', ['step' => 'openstead-deploy']) }}" @endif
                         class="button whitespace-nowrap button-highlighted">
                         <x-reicon name="plus" class="size-3.5" />
                         New resource
                     </a>
-                @endcan
+                @endif
             </div>
         </header>
 
-        @if ($environment->isEmpty())
-            @can('createAnyResource', [$environment])
+        @if ($managed || $environment->isEmpty())
+            @if ($managed)<div x-show="!resources.length">@endif
+            @if ($managed || auth()->user()->can('createAnyResource', [$environment]))
                 <x-empty title="No resources yet"
                     description="Add an application, database, or service to this environment."
                     icon-name="layers">
                     <x-slot:contents>
-                        <a href="{{ route('onboarding', ['step' => 'openstead-deploy']) }}"
+                        <a @if ($managed) x-show="canEdit" :href="addResourceHref"
+                        @else href="{{ route('onboarding', ['step' => 'openstead-deploy']) }}" @endif
                             class="button">
                             <x-reicon name="plus" class="size-3.5" />
                             Add resource
@@ -65,8 +90,11 @@
                 <x-empty title="No resources yet"
                     description="Add an application, database, or service to this environment."
                     icon-name="layers" />
-            @endcan
-        @else
+            @endif
+            @if ($managed)</div>@endif
+        @endif
+        @if ($managed || !$environment->isEmpty())
+            @if ($managed)<div x-show="resources.length">@endif
             <div class="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div class="relative w-full sm:max-w-sm">
                     <x-reicon name="search"
@@ -158,9 +186,13 @@
                         </x-table.dropdown>
                     </div>
 
-                    <x-canvas-view-toggle
-                        :list-url="route('project.resource.index', ['project_uuid' => $project->uuid, 'environment_uuid' => $environment->uuid])"
-                        :canvas-url="route('project.environment.canvas', ['project_uuid' => $project->uuid, 'environment_uuid' => $environment->uuid])" />
+                    @if ($managed)
+                        <x-canvas-view-toggle data-openstead-project-canvas :canvas-url="route('dashboard.canvas')" />
+                    @else
+                        <x-canvas-view-toggle
+                            :list-url="route('project.resource.index', ['project_uuid' => $project->uuid, 'environment_uuid' => $environment->uuid])"
+                            :canvas-url="route('project.environment.canvas', ['project_uuid' => $project->uuid, 'environment_uuid' => $environment->uuid])" />
+                    @endif
                 </div>
             </div>
 
@@ -185,7 +217,14 @@
                         <div class="flex min-w-0 items-center gap-3">
                             <div
                                 class="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-neutral-200 bg-neutral-50 text-neutral-500 dark:border-white/[0.08] dark:bg-white/[0.035] dark:text-fg-dim">
-                                <span class="contents" x-html="item.logoHtml"></span>
+                                @if ($managed)
+                                        <template x-if="item.logo">
+                                            <img :src="item.logo" alt="" class="size-5 object-contain" />
+                                        </template>
+                                        <span x-show="!item.logo" class="contents"><x-reicon name="layers" class="size-4" /></span>
+                                    @else
+                                        <span class="contents" x-html="item.logoHtml"></span>
+                                    @endif
                             </div>
                             <div class="min-w-0">
                                 <div class="flex min-w-0 items-center gap-1.5">
@@ -283,7 +322,14 @@
                             <div class="flex items-start gap-3">
                                 <div
                                     class="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-neutral-200 bg-neutral-50 text-neutral-500 dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-fg-dim">
-                                <span class="contents" x-html="item.logoHtml"></span>
+                                @if ($managed)
+                                        <template x-if="item.logo">
+                                            <img :src="item.logo" alt="" class="size-5 object-contain" />
+                                        </template>
+                                        <span x-show="!item.logo" class="contents"><x-reicon name="layers" class="size-4" /></span>
+                                    @else
+                                        <span class="contents" x-html="item.logoHtml"></span>
+                                    @endif
                                 </div>
                                 <div class="min-w-0 flex-1">
                                     <div class="flex min-w-0 items-center gap-1.5">
@@ -328,25 +374,31 @@
                     summary="filteredResources.length === 0 ? '0 resources' : `${rangeStart}-${rangeEnd} of ${filteredResources.length}`"
                     page-size-model="pageSize" storage-key="coolify.page-size.environment-resources" />
             </div>
+            @if ($managed)</div>@endif
         @endif
+        @if ($managed)</div>@endif
     </div>
 </div>
 
 <script>
     function resourceIndex() {
         return {
+            @if ($managed)
+            ...opensteadProjectPage(@js(asset('js/openstead-project-detail.js')), @js('environment')),
+            @endif
             search: '',
             typeFilters: [],
             tagFilters: [],
             serverFilters: [],
             statusFilters: [],
             sortBy: 'name-asc',
-            viewMode: @js($this->listView('environment', 'table')),
+            viewMode: @js($managed ? 'table' : $this->listView('environment', 'table')),
             filterOpen: false,
             sortOpen: false,
             page: 1,
             pageSize: 10,
             resources: [
+                @unless ($managed)
                 ...@js($applicationsJs),
                 ...@js($postgresqlsJs),
                 ...@js($redisJs),
@@ -358,6 +410,7 @@
                 ...@js($clickhousesJs),
                 ...@js($sqlitesJs),
                 ...@js($servicesJs),
+                @endunless
             ],
             get filterGroups() {
                 return [{
@@ -509,7 +562,11 @@
             setViewMode(mode) {
                 this.viewMode = mode;
                 this.page = 1;
-                this.$wire.saveListView('environment', mode);
+                @if ($managed)
+                    localStorage.setItem('openstead.environment.view', mode);
+                @else
+                    this.$wire.saveListView('environment', mode);
+                @endif
             },
             statusState(item) {
                 if (item.restartLimitReached) {

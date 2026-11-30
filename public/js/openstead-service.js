@@ -462,7 +462,8 @@ function install(root) {
             data => void run(async () => {
                 if (data.confirm !== service.name) throw new Error("Enter the service name to confirm deletion.");
                 await mutate("DELETE", path, data, crypto.randomUUID());
-                location.assign(breadcrumb.querySelector("[data-resource-project]").href);
+                location.assign((breadcrumb.querySelector("[data-resource-environment][href]")
+                    ?? breadcrumb.querySelector("[data-resource-project]")).href);
             })));
     }
 
@@ -641,7 +642,10 @@ function install(root) {
             const projectBreadcrumb = breadcrumb.querySelector("[data-resource-project]");
             projectBreadcrumb.href = urlFor("/projects", projectQuery);
             projectBreadcrumb.textContent = project?.name ?? "Projects";
-            breadcrumb.querySelector("[data-resource-environment]").textContent = env?.name ?? "Unassigned";
+            const environmentBreadcrumb = breadcrumb.querySelector("[data-resource-environment]");
+            environmentBreadcrumb.textContent = env?.name ?? "Unassigned";
+            if (project) environmentBreadcrumb.href = urlFor("/projects", { ...projectQuery, environment: env?.id ?? "unassigned" });
+            else environmentBreadcrumb.removeAttribute("href");
             breadcrumb.hidden = false;
             updateHeading();
             const appURL = safeURL(service.url);

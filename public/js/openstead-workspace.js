@@ -295,27 +295,37 @@ function install(root) {
     }
 
     async function sharedVariables() {
+        const environmentId = query.get("environment");
+        const project = environmentId && overview.projects.find(item =>
+            item.environments.some(environment => environment.id === environmentId));
+        const environment = project?.environments.find(item => item.id === environmentId);
+        if (environmentId && !environment) throw new Error("This environment is unavailable.");
         const { groups } = await read("/env-groups");
+        const scoped = environment ? groups.filter(group => group.environmentId === environment.id) : groups;
+        const mayWrite = writable && (!environment?.protected || admin);
+        const groupHref = params => href(tab, { ...(environment && { environment: environment.id }), ...params });
         if (!itemId) {
-            panel.replaceChildren(table(["Group", "Variables", "Services"], groups.map(group => [
-                link(group.name, href(tab, { id: group.id })), group.variables.length, group.serviceIds.length,
+            panel.replaceChildren(table(["Group", "Variables", "Services"], scoped.map(group => [
+                link(group.name, groupHref({ id: group.id })), group.variables.length, group.serviceIds.length,
             ]), "No shared variable groups."));
-            if (writable) panel.append(form([field("name", "Group name", { required: true })], "Create group", data =>
-                save("POST", "/env-groups", data, sharedVariables)));
+            if (environment) panel.prepend(link("Back to " + environment.name,
+                urlFor("/projects", { workspace: workspace.id, project: project.id, environment: environment.id })));
+            if (mayWrite) panel.append(form([field("name", "Group name", { required: true })], "Create group", data =>
+                save("POST", "/env-groups", { ...data, ...(environment && { environmentId: environment.id }) }, sharedVariables)));
             return;
         }
-        const group = groups.find(item => item.id === itemId);
+        const group = scoped.find(item => item.id === itemId);
         if (!group) throw new Error("This variable group is unavailable.");
         const suffix = "/env-groups/" + group.id;
-        panel.replaceChildren(link("All groups", href(tab)), heading(group.name),
+        panel.replaceChildren(link("All groups", groupHref()), heading(group.name),
             table(["Key", "State", "Actions"], group.variables.map(variable => [
                 variable.key, variable.configured ? "Configured" : "Unset",
-                writable ? button("Remove", () => {
+                mayWrite ? button("Remove", () => {
                     if (confirm(`Remove ${variable.key} from this group?`))
                         save("DELETE", suffix + "/variables/" + variable.id, {}, sharedVariables);
                 }) : "—",
             ]), "No variables configured."));
-        if (!writable) return;
+        if (!mayWrite) return;
         panel.append(form([field("key", "Key", { required: true }), field("value", "Value", { type: "password" })], "Add variable",
             data => save("POST", suffix + "/variables", data, sharedVariables)));
         const picker = createElement("form", null, "space-y-2");

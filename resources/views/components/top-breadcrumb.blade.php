@@ -1,5 +1,6 @@
 @php
     $team = auth()->user()?->currentTeam();
+    $managedProject = request()->routeIs('project.index') && request()->filled('project');
     $projectUuid = request()->route('project_uuid');
     $environmentUuid = request()->route('environment_uuid');
     $projects = $projectUuid && $team ? $team->projects()->get() : collect();
@@ -109,6 +110,7 @@
     x-data="{
         titleRepeats: false,
         renamed: {},
+        managedCrumbs: null,
         nameOf(uuid, name) {
             return this.renamed[uuid] ?? name;
         },
@@ -122,13 +124,25 @@
         },
     }"
     x-init="syncTitle()" x-on:livewire:navigated.window="$nextTick(() => syncTitle())"
-    x-on:name-changed.window="renamed[$event.detail.uuid] = $event.detail.name">
+    x-on:name-changed.window="renamed[$event.detail.uuid] = $event.detail.name"
+    @if ($managedProject) x-on:openstead-project-ready.window="managedCrumbs = $event.detail" @endif>
     {{-- Team --}}
     <div class="shrink-0" x-data="{ collapsed: false }">
         <livewire:switch-team />
     </div>
 
-    @if (!$currentProject && $dashboardContext)
+    @if ($managedProject)
+        <template x-if="managedCrumbs">
+            <div class="contents">
+                <x-breadcrumb-switcher title="Projects" client="managedCrumbs.project" />
+                <template x-if="managedCrumbs.environment">
+                    <div class="contents">
+                        <x-breadcrumb-switcher title="Environments" client="managedCrumbs.environment" />
+                    </div>
+                </template>
+            </div>
+        </template>
+    @elseif (!$currentProject && $dashboardContext)
         <span x-show="!titleRepeats" x-cloak class="shrink-0 px-0.5 text-neutral-300 dark:text-fg-faint">/</span>
         <a href="{{ route($dashboardContextRoute) }}" {{ wireNavigate() }} x-show="!titleRepeats" x-cloak
             class="flex h-8 min-w-0 items-center truncate rounded-md px-2 font-semibold text-black opacity-70 transition-[background-color,opacity] hover:bg-neutral-100 hover:opacity-100 dark:text-fg dark:hover:bg-white/[0.05]">{{ $dashboardContext }}</a>

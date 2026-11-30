@@ -1,21 +1,34 @@
+@php($managed = $managed ?? false)
 <div>
+    @unless ($managed)
     <x-slot:title>
         {{ data_get_str($project, 'name')->limit(10) }} > Environments | Coolify
     </x-slot>
-    <div x-data="projectEnvironments()" class="w-full">
+    @endunless
+    <div x-data="projectEnvironments()" class="w-full" @if ($managed) data-openstead-project-detail wire:ignore @endif>
+        @if ($managed)
+            @include('livewire.project.partials.openstead-project-session')
+            @include('livewire.project.partials.openstead-project-settings', ['scope' => 'project'])
+            <div x-cloak x-show="ready && !editing">
+        @endif
         <header class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div class="min-w-0">
                 <div class="flex min-w-0 items-center gap-1.5">
-                    <h1 class="truncate text-[24px]! leading-7! font-semibold! tracking-tight!">{{ $project->name }}</h1>
-                    @can('update', $project)
-                        <a href="{{ route('project.edit', ['project_uuid' => $project->uuid]) }}"
+                    <h1 class="truncate text-[24px]! leading-7! font-semibold! tracking-tight!" @if ($managed) x-text="project?.name" @endif>@unless ($managed){{ $project->name }}@endunless</h1>
+                    @if ($managed || auth()->user()->can('update', $project))
+                        <a @if ($managed)
+                            x-show="canEdit" :href="settingsHref"
+                            @else
+                            href="{{ route('project.edit', ['project_uuid' => $project->uuid]) }}"
                             {{ wireNavigate() }}
+                            @endif
                             class="flex size-7 shrink-0 items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-black dark:text-fg-faint dark:hover:bg-white/[0.06] dark:hover:text-fg"
                             title="Project settings"
-                            aria-label="Open settings for {{ $project->name }}">
+                            @if ($managed) :aria-label="`Open settings for ${project?.name}`"
+                            @else aria-label="Open settings for {{ $project->name }}" @endif>
                             <x-reicon name="settings" class="size-4" />
                         </a>
-                    @endcan
+                    @endif
                 </div>
                 <p class="mt-1 text-[13px] text-neutral-500 dark:text-fg-dim">
                     <span
@@ -24,9 +37,9 @@
                 </p>
             </div>
 
-            @can('update', $project)
-                <div class="flex w-fit shrink-0 items-center gap-2">
-                    <x-modal-input title="New Environment">
+            @if ($managed || auth()->user()->can('update', $project))
+                <div class="flex w-fit shrink-0 items-center gap-2" @if ($managed) x-show="canEdit" @endif>
+                    <x-modal-input title="New Environment" :close-event="$managed ? null : 'modalClosed'">
                         <x-slot:content>
                             <button type="button"
                                 class="button button-highlighted">
@@ -35,17 +48,21 @@
                             </button>
                         </x-slot:content>
 
-                        @include('livewire.project.partials.new-environment-form')
+                        @include('livewire.project.partials.new-environment-form', ['managed' => $managed])
                     </x-modal-input>
                 </div>
-            @endcan
+            @endif
         </header>
 
-        @if ($project->environments->isEmpty())
+        @if ($managed || $project->environments->isEmpty())
+            @if ($managed)<div x-show="!environments.length">@endif
             <x-empty title="No environments yet"
                 description="Add an environment to start organizing this project's resources."
                 icon-name="layers" />
-        @else
+            @if ($managed)</div>@endif
+        @endif
+        @if ($managed || $project->environments->isNotEmpty())
+            @if ($managed)<div x-show="environments.length">@endif
             <div class="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div class="relative w-full sm:max-w-sm">
                     <x-reicon name="search"
@@ -89,9 +106,13 @@
                         </x-table.dropdown>
                     </div>
 
-                    <x-canvas-view-toggle
-                        :list-url="route('project.show', ['project_uuid' => $project->uuid])"
-                        :canvas-url="route('project.canvas', ['project_uuid' => $project->uuid])" />
+                    @if ($managed)
+                        <x-canvas-view-toggle data-openstead-project-canvas :canvas-url="route('dashboard.canvas')" />
+                    @else
+                        <x-canvas-view-toggle
+                            :list-url="route('project.show', ['project_uuid' => $project->uuid])"
+                            :canvas-url="route('project.canvas', ['project_uuid' => $project->uuid])" />
+                    @endif
                 </div>
             </div>
 
@@ -207,20 +228,25 @@
                     Try a different search.
                 </p>
             </div>
+            @if ($managed)</div>@endif
         @endif
+        @if ($managed)</div>@endif
     </div>
 </div>
 
 <script>
     function projectEnvironments() {
         return {
+            @if ($managed)
+            ...opensteadProjectPage(@js(asset('js/openstead-project-detail.js')), @js('project')),
+            @endif
             search: '',
             sortBy: 'default',
             sortOpen: false,
-            viewMode: @js($this->listView('project', 'grid')),
+            viewMode: @js($managed ? 'grid' : $this->listView('project', 'grid')),
             page: 1,
             pageSize: 12,
-            environments: @js($environmentsJs),
+            environments: @js($managed ? [] : $environmentsJs),
             sortOptions: [{
                     value: 'default',
                     label: 'Default'
@@ -291,7 +317,11 @@
             setViewMode(mode) {
                 this.viewMode = mode;
                 this.page = 1;
-                this.$wire.saveListView('project', mode);
+                @if ($managed)
+                    localStorage.setItem('openstead.project.view', mode);
+                @else
+                    this.$wire.saveListView('project', mode);
+                @endif
             },
             previousPage() {
                 this.page = Math.max(1, this.page - 1);
