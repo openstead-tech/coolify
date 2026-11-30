@@ -11,8 +11,14 @@
             <h1 id="openstead-projects-title">Projects</h1>
         @endif
         <a data-project-back href="{{ route('project.index') }}" class="button" hidden>All projects</a>
-        <div data-project-actions class="flex flex-wrap gap-2" hidden>
-            <button data-project-new type="button" aria-haspopup="dialog" class="button button-highlighted">New project</button>
+        <div class="flex flex-wrap items-center gap-2">
+            <div data-project-canvas data-from="{{ $dashboard ? 'dashboard' : 'projects' }}" hidden>
+                <x-canvas-view-toggle :views="['list' => ['List view', 'unordered-list']]"
+                    :canvas-url="route('dashboard.canvas')" />
+            </div>
+            <div data-project-actions class="flex flex-wrap gap-2" hidden>
+                <button data-project-new type="button" aria-haspopup="dialog" class="button button-highlighted">New project</button>
+            </div>
         </div>
     </header>
 

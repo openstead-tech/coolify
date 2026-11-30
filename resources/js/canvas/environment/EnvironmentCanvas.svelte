@@ -44,16 +44,18 @@
   import Toolbar from './Toolbar.svelte';
   import CanvasControls from '../CanvasControls.svelte';
   import Zone from './Zone.svelte';
+  import { loadOpensteadCanvas } from './openstead.js';
 
   // The page's [data-environment-canvas] element; it does not change while the canvas is mounted.
   let { container } = $props();
 
   // svelte-ignore state_referenced_locally
   const ds = container.dataset;
+  const managed = ds.mode === 'openstead';
   const connectView = ds.mode === 'variables' || ds.mode === 'tags';
   const text = CONNECT_TEXT[ds.mode] || CONNECT_TEXT.variables;
   const params = new URLSearchParams(window.location.search);
-  const serverView = !!ds.endpoint && !connectView;
+  const serverView = managed || (!!ds.endpoint && !connectView);
   const filterView = connectView || serverView;
   const base = ds.endpoint || `/projects/${encodeURIComponent(ds.project || '')}/environments/${encodeURIComponent(ds.environment || '')}/canvas`;
   // Table / grid / canvas switcher from the page (Blade), moved into the toolbar.
@@ -101,7 +103,7 @@
   const USAGE_POLL_MS = 30000;
   const timers = { save: 0, refresh: 0, toast: 0, view: 0 };
   // Zoom and pan are kept per team and page, so a reload opens the canvas where it was.
-  const viewKey = `coolify-canvas-view:${ds.team || ''}:${window.location.pathname}`;
+  const viewKey = `coolify-canvas-view:${ds.canvasScope || ds.team || ''}:${window.location.pathname}`;
   let restoredView = readView(viewKey);
   if (restoredView) view = restoredView;
 
@@ -796,7 +798,7 @@
     loading = true;
     const started = ++loads;
     try {
-      const next = await api('GET', base);
+      const next = managed ? await loadOpensteadCanvas(params) : await api('GET', base);
       dropSettled(started);
       if (next && containers) next.nodes = [...(next.nodes || []), ...containers];
       applyGraph(next);
@@ -807,7 +809,7 @@
     } catch (e) {
       if (destroyed) return;
       if (graph) toast(e.message, true);
-      else error = e.message;
+      else error = managed && e.status === 401 ? 'Sign in to your Openstead workspace from List view.' : e.message;
     } finally {
       loading = false;
       if (!destroyed && reloadQueued) {

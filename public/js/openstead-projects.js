@@ -206,7 +206,7 @@ function install(root) {
         status.textContent = "Loading projects…";
         retry.hidden = true;
         login.hidden = true;
-        find("toolbar").hidden = find("actions").hidden = true;
+        find("toolbar").hidden = find("actions").hidden = find("canvas").hidden = true;
         if (dialog.open) dialog.close();
         list.replaceChildren();
         try {
@@ -224,6 +224,15 @@ function install(root) {
                 return;
             }
             status.textContent = "";
+            const canvas = find("canvas");
+            const canvasURL = new URL(canvas.querySelector("a").href);
+            canvasURL.search = new URLSearchParams({
+                workspace: overview.selected,
+                ...(projectContext && { project: projectContext }),
+                ...(canvas.dataset.from === "projects" && { from: "projects" }),
+            });
+            canvas.querySelector("a").href = canvasURL.toString();
+            canvas.hidden = false;
             const back = find("back");
             back.href = projectURL();
             back.hidden = !projectContext;
