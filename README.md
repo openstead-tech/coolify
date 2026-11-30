@@ -72,3 +72,9 @@ For the full check, use an HTTPS dashboard at a `v3-staging.` hostname and a sta
 Set `V3_ORIGIN`, `V3_WORKSPACE_ID`, `V3_SERVICE_ID`, `V3_GOOD_SHA`, `V3_BROKEN_SHA`, `V3_CUSTOM_HOST` and `V3_BODY_MARKER` in the release job. Supply `V3_STAGING_TOKEN`, a short-lived workspace write token, through a secret. Run `node scripts/check-v3-release.mjs`.
 
 The full check deploys both commits through the V3 gateway, polls the two public HTTPS addresses during the failed release, and verifies the previous release remains active. A failed check blocks promotion. Run it serially against a dedicated service. The script retains release records for diagnosis.
+
+### Private Render pilot
+
+Build the shell from `runtime/render/Dockerfile` using the repository root as the build context. Run it as a Render private service on port 10000 with a private PostgreSQL database and Redis for Laravel. Set distinct app and session credentials. Use the private Django service address as `OPENSTEAD_RENDER_API` in `host:port` form and as `OPENSTEAD_AUTH_API` with the `http://` prefix. Set `APP_URL` and `OPENSTEAD_PUBLIC_ORIGIN` to `https://v3.dashboard.openstead.tech` and configure the invitation settings above.
+
+The pilot Django service uses an isolated database containing the invited test account and its required authentication records. Set its `FRONTEND_URL` to the preview URL and `MFA_PASSKEY_RP_ID=dashboard.openstead.tech`. Register the preview hostname's exact Google and GitHub callback URLs on the respective OAuth clients. Keep production database, deployment and billing credentials out of the pilot. Serve the preview through an Access-protected tunnel with the origin Host header set to `v3.dashboard.openstead.tech`.
