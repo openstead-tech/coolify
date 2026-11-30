@@ -1,4 +1,6 @@
-import { post, recordId, request } from "./openstead-api.js";
+import { mutate, post, recordId, request } from "./openstead-api.js";
+
+import { field, form } from "./openstead-ui.js";
 
 const panelClass = "rounded-xl border border-neutral-200 dark:border-white/10";
 
@@ -139,6 +141,37 @@ function install(root) {
             if (group.project.description) list.append(element("p", group.project.description, "text-sm text-neutral-500"));
             const services = group.services.filter(service => service.name.toLowerCase().includes(query));
             list.append(groupBody(group, services));
+            if (overview.workspace.role !== "viewer") {
+                const settings = element("details", "", "application-settings-section p-3");
+                settings.append(element("summary", "Project Settings", "cursor-pointer text-sm font-semibold"), form([
+                    field("name", "Name", { value: group.project.name, required: true }),
+                    field("description", "Description", { value: group.project.description }),
+                ], "Save", data => void run(async () => {
+                    const { project } = await mutate("PATCH", `/api/v1/workspaces/${overview.selected}/projects/${group.project.id}`, data);
+                    Object.assign(group.project, project);
+                    status.textContent = "Project saved.";
+                    render();
+                })));
+                const newEnvironment = element("details", "", "application-settings-section p-3");
+                newEnvironment.append(element("summary", "New Environment", "cursor-pointer text-sm font-semibold"), form([
+                    field("name", "Name", { required: true }),
+                ], "Create environment", data => void run(async () => {
+                    const { environment } = await post(`/api/v1/workspaces/${overview.selected}/environments`,
+                        { projectId: group.project.id, name: data.name }, crypto.randomUUID());
+                    group.project.environments.push(environment);
+                    status.textContent = "Environment created.";
+                    render();
+                })));
+                if (["owner", "admin"].includes(overview.workspace.role)) {
+                    settings.append(form([field("confirm", "Type " + group.project.name + " to confirm deletion", { required: true })],
+                        "Delete project", data => void run(async () => {
+                            if (data.confirm !== group.project.name) throw new Error("Type the project name to confirm deletion.");
+                            await mutate("DELETE", `/api/v1/workspaces/${overview.selected}/projects/${group.project.id}`, data);
+                            location.assign(projectURL());
+                        })));
+                }
+                list.append(settings, newEnvironment);
+            }
             return;
         }
         if (unassigned.length) groups.push({ project: null, services: unassigned });

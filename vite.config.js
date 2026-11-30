@@ -45,6 +45,7 @@ export default defineConfig(({ mode }) => {
                     "resources/css/app.css",
                     "resources/js/app.js",
                     "resources/js/passkeys.js",
+                    "resources/js/openstead-terminal.js",
                 ],
                 refresh: true,
             }),

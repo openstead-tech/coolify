@@ -7,11 +7,14 @@ class RequestError extends Error {
     constructor(status, body) {
         super(body?.errors?.map(({ message }) => message).filter(Boolean).join(" ") || "Openstead could not complete the request.");
         this.status = status;
+        this.meta = body?.meta;
     }
 }
 
-export async function request(path, options) {
-    const response = await fetch(api + path, { ...options, credentials: "same-origin", cache: "no-store", signal: options?.signal ? AbortSignal.any([options.signal, AbortSignal.timeout(15000)]) : AbortSignal.timeout(15000) });
+export async function request(path, { signal, timeout = 15000, ...options } = {}) {
+    const timeoutSignal = AbortSignal.timeout(timeout);
+    const response = await fetch(api + path, { ...options, credentials: "same-origin", cache: "no-store",
+        signal: signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal });
     const body = await response.json().catch(() => null);
     if (!response.ok || !body) throw new RequestError(response.status, body);
     return body;

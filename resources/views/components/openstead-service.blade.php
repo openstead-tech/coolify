@@ -4,11 +4,17 @@
         'general' => 'settings', 'domains' => 'globe', 'environment' => 'variables',
         'connections' => 'link', 'logs' => 'unordered-list', 'deployments' => 'time-back',
         'build-logs' => 'file-content', 'usage' => 'graph', 'analytics' => 'analytics',
-        'runs' => 'play-circle', 'backups' => 'database', 'compute' => 'cpu',
+        'runs' => 'play-circle', 'backups' => 'database', 'secret-files' => 'keys',
+        'events' => 'time-back', 'jobs' => 'play-circle', 'disks' => 'storages',
+        'previews' => 'eye', 'security' => 'shield-alert', 'advanced' => 'sliders',
+        'terminal' => 'browser-terminal', 'danger' => 'danger',
     ];
 @endphp
 @assets
     <script type="module" src="{{ asset('js/openstead-service.js') }}"></script>
+    @if (request()->query('tab') === 'terminal')
+        @vite('resources/js/openstead-terminal.js')
+    @endif
 @endassets
 
 <section data-openstead-service wire:ignore class="application-settings-form w-full space-y-4" aria-labelledby="managed-resource-name">

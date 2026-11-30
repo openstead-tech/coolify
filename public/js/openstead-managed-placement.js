@@ -29,8 +29,8 @@ function install(root) {
     let loading = false;
     let requestedWorkspace;
     let lastSuggestedName = "";
-    let priceCheck = 0;
     const requestKeys = new Map();
+    let uploadedArchive;
     const githubRoot = root.querySelector("[data-github-picker]");
     const returning = new URLSearchParams(location.search);
     const placementKey = workspace => `openstead:github-placement:${workspace}:${kind}`;
@@ -86,6 +86,12 @@ function install(root) {
             field("repository").disabled = field("branch").disabled = source !== "repository";
             field("image").required = source === "image";
             field("image").disabled = source !== "image";
+            const archive = field("archive");
+            if (archive) {
+                archive.disabled = source !== "archive";
+                archive.required = source === "archive";
+                archive.closest("label").hidden = archive.disabled;
+            }
         }
         if (source === "github" && github.selection) {
             const repository = github.selection.fullName.split("/").at(-1);
@@ -119,7 +125,8 @@ function install(root) {
         if (method === "github" && !github.selection) return;
         const sourceLabel = root.querySelector("[data-openstead-source-label]");
         sourceLabel.textContent = method === "github" ? github.selection.fullName
-            : method === "image" ? field("image").value : field("repository").value;
+            : method === "image" ? field("image").value
+                : method === "archive" ? field("archive").files[0].name : field("repository").value;
         root.querySelector("[data-openstead-selected-source]").hidden = false;
         configuring = true;
         sourceStep.hidden = true;
@@ -178,16 +185,6 @@ function install(root) {
             options(field("workspace"), writable, overview.selected);
             options(field("region"), overview.catalog.regions.map(region => region.id === "auto"
                 ? { ...region, name: "Automatic placement" } : region), "auto");
-            if (field("plan") && overview.catalog.billingModel === "hobby_pro") {
-                const { plans, defaults } = overview.catalog;
-                options(field("plan"), plans
-                    .filter(({ id }) => id === "free" || id === defaults.plan)
-                    .sort((a, b) => Number(a.requiresPro) - Number(b.requiresPro))
-                    .map(plan => ({ id: plan.id, name: plan.requiresPro
-                        ? `Standard · ${plan.cpu} vCPU · ${plan.memoryMb} MB · Pro`
-                        : `Starter · ${plan.cpu} vCPU · ${plan.memoryMb} MB` })), "free");
-                root.querySelector("[data-openstead-capacity]").hidden = field("plan").disabled = !field("plan").options.length;
-            }
             if (!overview.catalog.serviceTypes.some(({ id }) => id === kind)) {
                 status.textContent = "This deployment type is unavailable in Openstead.";
                 return;
@@ -201,7 +198,6 @@ function install(root) {
             preferences();
             create.hidden = false;
             root.querySelector("[data-openstead-workspace]").hidden = writable.length === 1 || !!requestedProject;
-            void displayPrice(overview.selected);
             if (github) void github.load(overview.selected, overview.workspace.role);
         } catch (failure) {
             if (failure.status !== 401) {
@@ -243,40 +239,6 @@ function install(root) {
             await overviewFor(returnWorkspace);
         });
     });
-    async function reviewPrice(workspace) {
-        if (overview.catalog.billingModel !== "hobby_pro") {
-            const { plans, databasePlans, defaults } = overview.catalog;
-            const planId = { postgres: "postgres-starter-2026-10", mysql: "mysql-free" }[kind] ?? defaults.plan;
-            const plan = [...(plans ?? []), ...(databasePlans ?? [])].find(item => item.id === planId);
-            const amount = kind === "static" ? 0 : plan?.usd;
-            return typeof amount === "number"
-                ? `Estimated base cost: ${new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(amount)}/month. Additional usage may affect your bill.`
-                : "A cost estimate is unavailable for this resource.";
-        }
-
-        const data = await request(`/api/v1/workspaces/${encodeURIComponent(workspace)}/billing`);
-        const plan = data.plans?.find(item => item.id === data.plan);
-        if (!plan) return "Check your workspace subscription for pricing.";
-        const amount = plan.monthlyPrice == null ? "" : ` · ${new Intl.NumberFormat("en-US", {
-            style: "currency", currency: plan.currency,
-        }).format(Number(plan.monthlyPrice))}/month`;
-        return `Workspace plan: ${plan.name}${amount}. Deployment is subject to its included limits.`;
-    }
-
-    function displayPrice(workspace) {
-        const price = root.querySelector("[data-openstead-price]");
-        price.textContent = "Loading pricing…";
-        const check = ++priceCheck;
-        void reviewPrice(workspace).then(value => {
-            if (check === priceCheck) price.textContent = value;
-        }, error => {
-            if (check !== priceCheck) return;
-            price.textContent = error.status === 403
-                ? "Ask a workspace admin for the current plan and price."
-                : "Pricing is unavailable. Check your workspace subscription before deploying.";
-        });
-    }
-
     continueButton.addEventListener("click", showConfiguration);
     root.querySelector("[data-openstead-change-source]").addEventListener("click", () => {
         showSource();
@@ -333,13 +295,31 @@ function install(root) {
             const configuration = { region: form.region };
             if (kind === "cron") configuration.schedule = form.schedule.trim();
             if (form.port) configuration.port = Number(form.port);
-            if (form.plan) configuration.plan = form.plan;
+            if (overview.catalog.billingModel === "hobby_pro" && ["web", "static"].includes(kind)
+                && overview.catalog.plans.some(({ id }) => id === "free")) configuration.plan = "free";
             for (const key of ["rootDirectory", "buildCommand", "startCommand"]) {
                 if (form[key]?.trim()) configuration[key] = form[key].trim();
             }
             if (form.publishDirectory?.trim()) configuration.publishDirectory = form.publishDirectory.trim();
+            let sourceArchiveToken;
             if (hasSource) {
-                if (form.sourceType === "image") {
+                if (form.sourceType === "archive") {
+                    const file = field("archive").files[0];
+                    if (!file || file.size > 64 * 1024 ** 2) throw new Error("Select one ZIP file up to 64 MiB.");
+                    if (uploadedArchive?.file !== file || uploadedArchive.workspace !== workspace) {
+                        const { csrfToken } = await request("/api/bootstrap");
+                        const body = new FormData();
+                        body.append("archive", file);
+                        const { archive } = await request(workspace + "/source-archives/upload", {
+                            method: "POST", body, headers: { "X-CSRFToken": csrfToken },
+                            timeout: 60000,
+                        });
+                        uploadedArchive = { file, workspace, archive };
+                    }
+                    const { archive } = uploadedArchive;
+                    sourceArchiveToken = archive.selectionToken;
+                    Object.assign(configuration, { sourceType: "archive", sourceArchiveId: archive.id });
+                } else if (form.sourceType === "image") {
                     Object.assign(configuration, { sourceType: "image", image: form.image.trim(), buildMethod: "image" });
                 } else {
                     const source = form.sourceType === "github" ? githubSource
@@ -348,7 +328,7 @@ function install(root) {
                 }
             }
             const { service } = await save("services", {
-                projectId, environmentId, name, kind, configuration, variables, deploy: false,
+                projectId, environmentId, name, kind, configuration, variables, sourceArchiveToken, deploy: false,
             });
             variableRows?.replaceChildren();
             requestKeys.clear();

@@ -1,4 +1,5 @@
 import { mutate, post, recordId, request } from "./openstead-api.js";
+import { button, createElement, field, form, link, safeURL, table, urlFor, values } from "./openstead-ui.js";
 import { watchDeployment } from "./openstead-deployment-progress.js";
 
 const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
@@ -6,96 +7,6 @@ const date = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle
 const bytes = value => `${number.format(value / 1024 ** 2)} MiB`;
 const databases = new Set(["postgres", "mysql", "redis"]);
 const website = new Set(["web", "static"]);
-const createElement = (tag, text, className) => {
-    const node = document.createElement(tag);
-    if (text != null) node.textContent = text;
-    if (className) node.className = className;
-    return node;
-};
-
-function urlFor(path, params) {
-    return path + "?" + new URLSearchParams(params);
-}
-
-function link(text, href) {
-    const node = createElement("a", text, "button");
-    node.href = href;
-    return node;
-}
-
-function button(text, callback, options = {}) {
-    const node = createElement("button", text, options.primary ? "button button-highlighted" : "button");
-    node.type = options.submit ? "submit" : "button";
-    if (callback) node.addEventListener("click", callback);
-    return node;
-}
-
-function field(name, label, { value = "", type = "text", options, required = false } = {}) {
-    const node = createElement("label", label, "block text-sm");
-    const control = createElement(options ? "select" : type === "textarea" ? "textarea" : "input", null, "input w-full");
-    control.name = name;
-    if (options) for (const [value, label] of options) control.add(new Option(label, value));
-    else if (type !== "textarea") control.type = type;
-    if (type === "password") control.autocomplete = "off";
-    control.value = value ?? "";
-    control.required = required;
-    node.append(control);
-    return node;
-}
-
-function form(fields, label, submit) {
-    const node = createElement("form", null, "space-y-3");
-    node.append(...fields, button(label, null, { primary: true, submit: true }));
-    node.addEventListener("submit", event => {
-        event.preventDefault();
-        submit(Object.fromEntries(new FormData(node)));
-    });
-    return node;
-}
-
-function table(headers, rows, empty = "No records yet.") {
-    if (!rows.length) return createElement("p", empty, "text-sm text-neutral-500");
-    const wrap = createElement("div", null, "overflow-x-auto rounded-lg border border-neutral-200 dark:border-white/10");
-    const node = createElement("table", null, "w-full text-left text-sm");
-    const head = node.createTHead().insertRow();
-    for (const title of headers) {
-        const cell = createElement("th", title, "whitespace-nowrap px-3 py-2");
-        cell.scope = "col";
-        head.append(cell);
-    }
-    const body = node.createTBody();
-    for (const row of rows) {
-        const record = body.insertRow();
-        record.className = "border-t border-neutral-200 dark:border-white/10";
-        for (const value of row) {
-            const cell = record.insertCell();
-            cell.className = "px-3 py-2";
-            if (value instanceof Node) cell.append(value);
-            else cell.textContent = value ?? "—";
-        }
-    }
-    wrap.append(node);
-    return wrap;
-}
-
-function values(entries) {
-    const list = createElement("dl", null, "grid gap-3 sm:grid-cols-2 lg:grid-cols-3");
-    for (const [title, value] of entries) {
-        const item = createElement("div", null, "min-w-0 rounded-lg border border-neutral-200 p-3 dark:border-white/10");
-        item.append(createElement("dt", title, "text-sm text-neutral-500"), createElement("dd", value ?? "—", "break-all font-semibold"));
-        list.append(item);
-    }
-    return list;
-}
-
-function safeURL(value) {
-    try {
-        const url = new URL(value);
-        return ["http:", "https:"].includes(url.protocol) && !url.username && !url.password ? url.href : "";
-    } catch {
-        return "";
-    }
-}
 
 function install(root) {
     const select = key => root.querySelector(`[data-resource-${key}]`);
@@ -257,8 +168,10 @@ function install(root) {
         panel.prepend(editor);
     }
 
-    async function environment() {
-        const { variables } = await read("/variables");
+    async function environment({ files = false } = {}) {
+        const section = files ? "/secret-files" : "/variables";
+        const noun = files ? "Secret file" : "Variable";
+        const { variables } = await read(section);
         let visibleSecret;
         const clearSecret = () => {
             if (visibleSecret) visibleSecret.textContent = "Reveal";
@@ -272,7 +185,7 @@ function install(root) {
                     const hide = visibleSecret === reveal;
                     clearSecret();
                     if (hide) return;
-                    const { value } = await post(path + "/variables/" + variable.id + "/reveal", {});
+                    const { value } = await post(path + section + "/" + variable.id + "/reveal", {});
                     edit.append(title(variable.key), createElement("pre", value,
                         "overflow-auto whitespace-pre-wrap break-all rounded-lg border border-neutral-200 p-3 text-sm dark:border-white/10"));
                     reveal.textContent = "Hide";
@@ -281,16 +194,16 @@ function install(root) {
                 actions.append(reveal, button("Edit", () => {
                     clearSecret();
                     edit.append(form([
-                        field("key", "Key", { value: variable.key, required: true }),
-                        field("value", "New value", { type: "password" }),
+                        field("key", files ? "Path" : "Key", { value: variable.key, required: true }),
+                        field("value", "New value", { type: files ? "textarea" : "password" }),
                     ], "Save variable", data => {
                         if (!data.value) delete data.value;
-                        save("PATCH", "/variables/" + variable.id, data, "Variable updated.", environment);
+                        save("PATCH", section + "/" + variable.id, data, noun + " updated.", () => environment({ files }));
                     }));
                     edit.querySelector("input").focus();
                 }), button("Delete", () => {
                     if (confirm(`Remove ${variable.key} from this service?`)) {
-                        save("DELETE", "/variables/" + variable.id, {}, "Variable removed.", environment);
+                        save("DELETE", section + "/" + variable.id, {}, noun + " removed.", () => environment({ files }));
                     }
                 }));
             }
@@ -298,33 +211,16 @@ function install(root) {
         });
         const edit = createElement("div");
         window.addEventListener("pagehide", clearSecret, { once: true });
-        panel.replaceChildren(table(["Key", "Value", "Actions"], rows, "No environment variables configured."), edit);
-        if (writable) panel.append(title("Add variable"), form([
-            field("key", "Key", { required: true }), field("value", "Value", { type: "password" }),
-        ], "Add variable", data => save("POST", "/variables", data, "Variable added.", environment)));
-        panel.append(note("Values stay hidden. Deploy again to apply environment changes."));
-    }
+        panel.replaceChildren(table([files ? "Path" : "Key", "Value", "Actions"], rows, files ? "No secret files configured." : "No environment variables configured."), edit);
+        if (writable) panel.append(title(files ? "Add secret file" : "Add variable"), form([
+            field("key", files ? "Path" : "Key", { required: true }),
+            field("value", "Value", { type: files ? "textarea" : "password" }),
+        ], files ? "Add secret file" : "Add variable",
+        data => save("POST", section, data, noun + " added.", () => environment({ files }))));
+        panel.append(note("Values stay hidden until revealed. Deploy again to apply changes."));
+        if (!files) panel.append(link("Manage shared variables",
+            urlFor("/onboarding", { step: "openstead-workspace", tab: "env-groups", workspace: workspaceId })));
 
-    async function compute() {
-        const { plans } = await read("/compute-options");
-        const current = plans.find(plan => plan.id === service.configuration.plan);
-        panel.replaceChildren(values([
-            ["Current size", current?.name ?? service.configuration.plan],
-            ["CPU", current ? `${current.cpu} vCPU` : null],
-            ["Memory", current ? `${current.memoryMb} MiB` : null],
-        ]), table(["Runtime size", "CPU", "Memory", "Capacity"], plans.map(plan => [
-            plan.name + (plan.requiresPro ? " · Pro" : ""), `${plan.cpu} vCPU`, `${plan.memoryMb} MiB`,
-            plan.capacityFits ? "Fits current capacity" : "Capacity review needed",
-        ])));
-        if (writable && plans.length) panel.append(form([
-            field("plan", "Runtime size", { value: service.configuration.plan, options: plans
-                .filter(plan => plan.selfServiceAvailable || plan.id === service.configuration.plan)
-                .map(plan => [plan.id, plan.name + (plan.requiresPro ? " · Pro" : "")]) }),
-        ], "Save runtime size", ({ plan }) => save("PATCH", "", { configuration: { plan } },
-            "Runtime size saved. Deploy to apply it.", async () => {
-                ({ service } = await read(""));
-                await compute();
-            })));
     }
 
     function period(name, label, selected, options, tab) {
@@ -397,6 +293,23 @@ function install(root) {
             const release = panel.firstElementChild;
             watchDeployment(release, { workspaceId, serviceId, deploymentId: releaseId, request });
             panel.append(link("Build logs for this deployment", href("build-logs", { deployment: releaseId })));
+            if (writable && workerOnline) {
+                const { deployment } = await read("/deploys/" + releaseId);
+                if (!["failed", "live", "superseded", "cancelled"].includes(deployment.status) && !deployment.cancelRequested) {
+                    panel.append(button("Cancel deployment", () => {
+                        if (confirm("Cancel this deployment?")) save("POST", "/deploys/" + releaseId + "/cancel", {},
+                            () => location.reload(), "Cancellation requested.");
+                    }));
+                }
+                if (deployment.canRollback && service.liveDeploymentId !== releaseId) {
+                    panel.append(button("Rollback to this release", () => void run(async () => {
+                        if (prompt("Type the service name to deploy this release again.") !== service.name) return;
+                        const { deployment } = await post(path + "/deploys/" + releaseId + "/rollback",
+                            { confirm: service.name, requestId: crypto.randomUUID() });
+                        location.assign(href("deployments", { deployment: deployment.id }));
+                    })));
+                }
+            }
         } else {
             panel.replaceChildren();
         }
@@ -455,18 +368,65 @@ function install(root) {
 
     async function backups() {
         const data = await read("/backups");
-        panel.replaceChildren(table(["Backup", "Status", "Created"], (data.items ?? []).map(item =>
-            [item.name ?? item.id, item.status, item.createdAt ? date.format(new Date(item.createdAt)) : null]),
-        data.reason ?? "No database backups yet."));
-        if (writable && workerOnline && data.available && ["admin", "owner"].includes(role)) {
-            panel.append(button("Create backup", () => save("POST", "/backups", {}, "Backup queued.", backups), { primary: true }));
-        }
+        const manage = writable && workerOnline && ["admin", "owner"].includes(role);
+        panel.replaceChildren(table(["Backup", "Status", "Created", "Actions"], (data.items ?? []).map(item => {
+            const actions = createElement("div", null, "flex flex-wrap gap-2");
+            if (manage && item.status === "complete" && (!item.expiresAt || new Date(item.expiresAt) > new Date())) {
+                actions.append(button("Request download", () => void run(async () => {
+                    const { requestId } = await post(path + "/backups/" + item.id + "/download", {});
+                    const check = button("Check download", () => void run(async () => {
+                        const result = await read("/backups/" + item.id + "/download/" + requestId);
+                        const target = safeURL(result.url);
+                        if (target) check.replaceWith(link("Download backup", target));
+                        else status.textContent = result.error || `Download ${result.state}.`;
+                    }));
+                    actions.append(check);
+                })));
+                const restore = createElement("details");
+                restore.append(createElement("summary", "Restore", "button cursor-pointer"), form([
+                    field("name", "New database name", { required: true }), field("confirm", "Type " + service.name + " to confirm", { required: true }),
+                ], "Restore to new database", payload => void run(async () => {
+                    const result = await post(path + "/backups/" + item.id + "/restore", payload, crypto.randomUUID());
+                    await backups();
+                    status.textContent = result.checkoutRequired ? "Recovery saved and awaiting approval." : "Recovery queued.";
+                })));
+                actions.append(restore);
+            }
+            return [item.name ?? item.id, item.status, item.createdAt ? date.format(new Date(item.createdAt)) : null, actions];
+        }), data.reason ?? "No database backups yet."));
+        if (data.restores?.length) panel.append(title("Recoveries"), table(["Database", "Status", "Created"], data.restores.map(item => [
+            link(item.name, urlFor("/onboarding", { step: "openstead-service", workspace: workspaceId, service: item.serviceId })),
+            item.status, date.format(new Date(item.createdAt)),
+        ])));
+        if (manage && data.available) panel.append(button("Create backup", () =>
+            save("POST", "/backups", {}, "Backup queued.", backups), { primary: true }));
     }
 
     async function connections() {
         const data = await read("/connections");
         panel.replaceChildren(note(data.detail || (data.available ? "Database connections are available." : "No database connection is available.")),
             values([["Internal host", data.internalHost]]));
+        if (writable && workerOnline && service.kind === "mysql" && data.available) {
+            panel.append(button("Open phpMyAdmin", () => void run(async () => {
+                const result = await post(path + "/phpmyadmin", {});
+                if (result.state !== "ready") {
+                    status.textContent = result.detail || "Preparing the database manager. Try again in a moment.";
+                    return;
+                }
+                const target = new URL(safeURL(result.launchUrl));
+                if (target.protocol !== "https:" || target.pathname !== "/_runivo/launch") throw new Error("Invalid database manager destination.");
+                const launch = createElement("form");
+                launch.action = target.href;
+                launch.method = "POST";
+                const ticket = createElement("input");
+                ticket.type = "hidden";
+                ticket.name = "ticket";
+                ticket.value = result.ticket;
+                launch.append(ticket);
+                panel.append(launch);
+                launch.submit();
+            })));
+        }
         if (writable && data.credentialsAvailable) {
             const reveal = button("Reveal connection details", () => void run(async () => {
                 const { credentials } = await post(path + "/connections/reveal", {});
@@ -490,6 +450,133 @@ function install(root) {
         ]), data.reason ?? "No runs yet."));
     }
 
+    function danger() {
+        panel.replaceChildren(note("Archiving preserves the configuration. Deleting the resource requests removal from Openstead."));
+        if (!writable) return;
+        const action = service.archived ? "restore" : "archive";
+        panel.append(button(service.archived ? "Restore service" : "Archive service", () => {
+            if (confirm(`Confirm ${action} for ${service.name}?`))
+                save("POST", "/" + action, {}, () => location.reload());
+        }));
+        panel.append(form([field("confirm", "Type " + service.name + " to confirm", { required: true })], "Delete service",
+            data => void run(async () => {
+                if (data.confirm !== service.name) throw new Error("Enter the service name to confirm deletion.");
+                await mutate("DELETE", path, data, crypto.randomUUID());
+                location.assign(breadcrumb.querySelector("[data-resource-project]").href);
+            })));
+    }
+
+    async function events() {
+        const data = await read(urlFor("/events", { limit: "50", ...(query.get("cursor") && { cursor: query.get("cursor") }) }));
+        panel.replaceChildren(table(["Time", "Actor", "Event"], data.events.map(item =>
+            [date.format(new Date(item.createdAt)), item.actor, item.description]), "No service activity yet."));
+        if (data.page?.nextCursor) panel.append(link("Older events", href("events", { cursor: data.page.nextCursor })));
+    }
+
+    async function scheduledTasks() {
+        const data = await read("/jobs");
+        panel.replaceChildren(table(["Name", "Command", "Timeout", ""], data.items.map(item => [
+            item.name, item.configuration.command, `${item.configuration.timeoutSeconds} seconds`,
+            writable && workerOnline ? button("Run", () => save("POST", "/runs", {
+                command: item.configuration.command, timeoutSeconds: item.configuration.timeoutSeconds,
+            }, () => location.assign(href("runs")), "Run queued.")) : "—",
+        ]), "No tasks configured."));
+        if (writable) panel.append(form([field("name", "Name", { required: true }), field("command", "Command", { required: true }),
+            field("timeoutSeconds", "Timeout (seconds)", { value: 3600, type: "number", required: true })],
+        "Add task", ({ name, command, timeoutSeconds }) => save("POST", "/jobs", {
+            name, configuration: { command, timeoutSeconds: Number(timeoutSeconds) },
+        }, scheduledTasks, "Task saved.")));
+    }
+
+    async function persistentStorage() {
+        const data = await read("/disks");
+        panel.replaceChildren(table(["Name", "Mount Path", "Size"], data.items.map(item =>
+            [item.name, item.configuration.mountPath, item.configuration.sizeGb + " GB"]), "No persistent disks configured."));
+        if (writable && !data.items.length) panel.append(form([
+            field("name", "Name", { required: true }), field("mountPath", "Mount path", { value: "/var/data", required: true }),
+            field("sizeGb", "Size (GB)", { value: "5", type: "number", required: true }),
+        ], "Add storage", ({ name, mountPath, sizeGb }) => save("POST", "/disks",
+            { name, configuration: { mountPath, sizeGb: Number(sizeGb) } }, persistentStorage, "Storage configuration saved.")));
+    }
+
+    async function previews() {
+        const data = await read("/previews");
+        panel.replaceChildren(table(["Pull request", "Branch", "Status", "Expires", "Resource"], data.items.map(item => [
+            "#" + item.pullRequest, item.branch, item.status, date.format(new Date(item.expiresAt)),
+            item.serviceId ? link("Open preview", urlFor("/onboarding", {
+                step: "openstead-service", workspace: workspaceId, service: item.serviceId,
+            })) : "—",
+        ]), data.reason ?? "No previews yet."));
+        if (!writable || !workerOnline) return;
+        panel.append(form([field("pullRequest", "Pull request number", { required: true, type: "number" })],
+            "Create preview", ({ pullRequest }) => save("POST", "/previews", { pullRequest: Number(pullRequest) },
+                previews, "Preview requested.")));
+    }
+
+    async function security() {
+        const data = await read("/security");
+        panel.replaceChildren(note(data.reason || "Open a GitHub pull request to update the Node.js runtime."));
+        if (data.available) panel.append(values([["Available Node.js series", data.series.join(", ")]]));
+        if (data.available && writable) panel.append(form([field("major", "Node.js series", {
+            value: String(data.series[0]), options: data.series.map(item => [String(item), String(item)]),
+        })], "Open update pull request", ({ major }) => void run(async () => {
+            const result = await post(path + "/security", { major: Number(major) });
+            const target = safeURL(result.url);
+            if (target) panel.append(link("View update pull request", target));
+        })));
+    }
+
+    async function advanced() {
+        const config = service.configuration;
+        const health = ["web", "private"].includes(service.kind);
+        panel.replaceChildren(values([["Health", service.healthStatus], ["Last checked",
+            service.healthCheckedAt ? date.format(new Date(service.healthCheckedAt)) : "—"]]));
+        if (!writable) return;
+        const controls = [];
+        if (health) controls.push(field("healthCheckPath", "Health Check Path", { value: config.healthCheckPath }));
+        if (config.sourceType === "repository" && config.repository) {
+            controls.push(field("autoDeploy", "Automatic deployments", { value: config.autoDeploy,
+                options: [["off", "Off"], ["commit", "On commit"], ["checks", "After checks pass"]] }));
+            if (website.has(service.kind)) controls.push(field("previewMode", "Preview deployments", {
+                value: config.previewMode, options: [["off", "Off"], ["manual", "Manual"], ["automatic", "Automatic"]],
+            }));
+        }
+        if (controls.length) panel.append(form(controls, "Save", configuration => save("PATCH", "",
+            { configuration }, "Advanced settings saved.", async () => {
+                ({ service } = await read(""));
+                await advanced();
+            })));
+    }
+
+    async function terminal() {
+        if (!workerOnline || !service.liveDeploymentId) {
+            panel.replaceChildren(note("Terminal access requires a running resource and an available deployment worker."));
+            return;
+        }
+        const { instances } = await read("/terminal");
+        const state = note("Disconnected.");
+        state.setAttribute("role", "status");
+        const host = createElement("div", null, "h-96 overflow-hidden rounded-lg");
+        panel.replaceChildren(state);
+        panel.append(form([field("instance", "Service instance", { value: "",
+            options: [["", "Automatic"], ...instances.map(item => [item, item.slice(0, 12)])] })],
+        "Connect", ({ instance }) => void run(async () => {
+            if (!window.opensteadTerminal) throw new Error("The terminal could not load. Reload this page.");
+            panel.replaceChildren(state, host);
+            const disconnect = await window.opensteadTerminal({
+                host, status: state, instance,
+                open: payload => post(path + "/terminal", payload),
+                read: (id, after) => read(urlFor("/terminal/" + id, { after })),
+                input: (id, payload) => post(path + "/terminal/" + id + "/input", payload),
+                close: id => mutate("DELETE", path + "/terminal/" + id),
+            });
+            panel.append(button("Disconnect", () => void run(async () => {
+                await disconnect();
+                await terminal();
+            })));
+        })));
+    }
+
     function updateHeading() {
         select("name").textContent = service.name;
         breadcrumb.querySelector("[data-resource-crumb-name]").textContent = service.name;
@@ -504,10 +591,11 @@ function install(root) {
 
     function renderNavigation(tabs, active) {
         const groups = [
-            ["Settings", ["general", "domains", "environment", "connections"]],
-            ["Observe & troubleshoot", ["logs", "deployments", "build-logs", "usage", "analytics"]],
-            ["Automation", ["runs", "backups"]],
-            ["Operations", ["compute"]],
+            ["Settings", ["general", "domains", "environment", "secret-files", "disks", "connections", "advanced"]],
+            ["Observe & troubleshoot", ["logs", "deployments", "build-logs", "usage", "analytics", "security", "events", "terminal"]],
+            ["Deploy", ["previews"]],
+            ["Automation", ["jobs", "runs", "backups"]],
+            ["Danger Zone", ["danger"]],
         ];
         nav.replaceChildren();
         for (const [name, entries] of groups) {
@@ -567,7 +655,9 @@ function install(root) {
             setupLifecycle();
             const tabs = new Map([
                 ["general", ["General", general]], ["environment", ["Environment Variables", environment]],
-                ["compute", ["Compute", compute]], ["usage", ["Usage", usage]],
+                ["secret-files", ["Secret Files", () => environment({ files: true })]],
+                ["events", ["Activity", events]], ["danger", ["Danger Zone", danger]],
+                ["usage", ["Usage", usage]],
                 ["deployments", ["Deployments", deployments]],
                 ["logs", ["Runtime Logs", () => logs("logs")]], ["build-logs", ["Build Logs", () => logs("build-logs")]],
             ]);
@@ -579,8 +669,17 @@ function install(root) {
                 tabs.set("backups", ["Backups", backups]);
                 if (role !== "viewer") tabs.set("connections", ["Connections", connections]);
             }
-            if (["web", "private", "worker", "cron", "workflow"].includes(service.kind)) tabs.set("runs", ["Runs", runs]);
-            const requested = query.get("tab");
+            if (["web", "private", "worker", "cron", "workflow"].includes(service.kind)) {
+                tabs.set("runs", ["Runs", runs]);
+                tabs.set("jobs", ["Scheduled Tasks", scheduledTasks]);
+            }
+            if (["web", "private", "worker"].includes(service.kind)) tabs.set("disks", ["Persistent Storage", persistentStorage]);
+            if (["web", "static", "worker", "cron"].includes(service.kind)) tabs.set("security", ["Security", security]);
+            if (["web", "private"].includes(service.kind) || service.configuration.repository) tabs.set("advanced", ["Advanced", advanced]);
+            if (website.has(service.kind) && service.configuration.repository) tabs.set("previews", ["Preview Deployments", previews]);
+            if (writable && ["web", "private", "worker", "postgres", "mysql", "redis"].includes(service.kind))
+                tabs.set("terminal", ["Terminal", terminal]);
+            const requested = query.get("tab") === "compute" ? "usage" : query.get("tab");
             const active = tabs.has(requested) ? requested : releaseId ? "deployments" : "general";
             renderNavigation(tabs, active);
             select("layout").hidden = false;

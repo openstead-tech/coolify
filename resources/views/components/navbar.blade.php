@@ -109,53 +109,52 @@
             @php
                 // Members limited to some projects only see project pages; team-level pages return 403 for them.
                 $teamWide = app(App\Services\Access\AccessResolver::class)->coversWholeTeam(auth()->user(), currentTeam()->id);
-                // Project and environment variables need read access there; opening a parent of a granted resource is not enough.
-                $readableProjects = $teamWide ? null : App\Models\Project::ownedByCurrentTeamCached();
-                $canReadProjectVariables = $teamWide || $readableProjects->contains(fn ($project) => auth()->user()->can('viewSharedVariables', $project));
-                $canReadEnvironmentVariables = $teamWide || $readableProjects->contains(fn ($project) => $project->environments->contains(fn ($environment) => auth()->user()->can('viewSharedVariables', $environment)));
                 // An entry with children opens a submenu in place of the main menu (back button + its pages).
+                $requestedWorkspace = request()->query('workspace');
+                $workspaceQuery = is_string($requestedWorkspace) && \Illuminate\Support\Str::isUuid($requestedWorkspace)
+                    ? ['workspace' => $requestedWorkspace] : [];
+                $opensteadPage = fn (string $tab) => route('onboarding', ['step' => 'openstead-workspace', 'tab' => $tab] + $workspaceQuery);
+                $opensteadActive = fn (string $tab) => request()->query('step') === 'openstead-workspace' && request()->query('tab') === $tab;
                 $navSections = collect([
                     'Workspace' => [
                         ['label' => 'Dashboard', 'icon' => 'dashboard', 'href' => '/', 'active' => request()->is('/', 'dashboard/*', 'canvas')],
-                        ['label' => 'Projects', 'icon' => 'projects', 'href' => route('project.index'), 'active' => request()->is('projects', 'projects/*', 'project/*')],
+                        ['label' => 'Projects', 'icon' => 'projects', 'href' => route('project.index', $workspaceQuery), 'active' => request()->is('projects', 'projects/*', 'project/*')],
                         ['label' => 'Monitoring', 'icon' => 'graph', 'children' => [
-                            ['label' => 'Analytics', 'icon' => 'analytics', 'href' => route('analytics'), 'active' => request()->is('analytics'), 'visible' => $teamWide],
-                            ['label' => 'Metrics', 'icon' => 'graph', 'href' => route('metrics'), 'active' => request()->is('metrics'), 'visible' => $teamWide],
+                            ['label' => 'Analytics', 'icon' => 'analytics', 'href' => $opensteadPage('analytics'), 'active' => $opensteadActive('analytics'), 'navigate' => false, 'visible' => $teamWide],
+                            ['label' => 'Usage', 'icon' => 'graph', 'href' => $opensteadPage('usage'), 'active' => $opensteadActive('usage'), 'navigate' => false, 'visible' => $teamWide],
                             // Members limited to some projects see the resources they have access to.
-                            ['label' => 'Security', 'icon' => 'shield-alert', 'href' => route('vulnerabilities'), 'active' => request()->is('vulnerabilities')],
+                            ['label' => 'Security', 'icon' => 'shield-alert', 'href' => $opensteadPage('security'), 'active' => $opensteadActive('security'), 'navigate' => false],
                         ]],
                     ],
                     'Infrastructure' => [
                         ['label' => 'Integrations', 'icon' => 'link', 'visible' => $teamWide, 'children' => [
-                            ['label' => 'Registries', 'icon' => 'layers', 'href' => route('registries.index'), 'active' => request()->is('registries'), 'visible' => auth()->user()?->isAdmin()],
-                            ['label' => 'Storage', 'icon' => 'storages', 'href' => route('storage.index'), 'active' => request()->is('storages', 'storages/*')],
+                            ['label' => 'GitHub', 'icon' => 'sources', 'href' => $opensteadPage('github'), 'active' => $opensteadActive('github'), 'navigate' => false],
+                            ['label' => 'Webhooks', 'icon' => 'webhook', 'href' => $opensteadPage('webhooks'), 'active' => $opensteadActive('webhooks'), 'navigate' => false],
+                            ['label' => 'Log & Metrics Drains', 'icon' => 'graph', 'href' => $opensteadPage('observability'), 'active' => $opensteadActive('observability'), 'navigate' => false],
+                            ['label' => 'Private Links', 'icon' => 'link', 'href' => $opensteadPage('private-links'), 'active' => $opensteadActive('private-links'), 'navigate' => false],
+                            ['label' => 'Dedicated IPs', 'icon' => 'network', 'href' => $opensteadPage('dedicated-ips'), 'active' => $opensteadActive('dedicated-ips'), 'navigate' => false],
+                            ['label' => 'Registries', 'icon' => 'layers', 'href' => $opensteadPage('registry'), 'active' => $opensteadActive('registry'), 'navigate' => false, 'visible' => auth()->user()?->isAdmin()],
+                            ['label' => 'Object Storage', 'icon' => 'storages', 'href' => $opensteadPage('storage'), 'active' => $opensteadActive('storage'), 'navigate' => false],
                         ]],
-                        ['label' => 'Shared Variables', 'icon' => 'variables', 'children' => [
-                            ['label' => 'Overview', 'icon' => 'dashboard', 'href' => route('shared-variables.index'), 'active' => request()->is('shared-variables'), 'visible' => $teamWide],
-                            ['label' => 'Team', 'icon' => 'teams', 'href' => route('shared-variables.team.index'), 'active' => request()->is('shared-variables/team*'), 'visible' => $teamWide],
-                            ['label' => 'Projects', 'icon' => 'projects', 'href' => route('shared-variables.project.index'), 'active' => request()->is('shared-variables/projects', 'shared-variables/project/*'), 'visible' => $canReadProjectVariables],
-                            ['label' => 'Environments', 'icon' => 'layers', 'href' => route('shared-variables.environment.index'), 'active' => request()->is('shared-variables/environments*'), 'visible' => $canReadEnvironmentVariables],
+                        ['label' => 'Shared Variables', 'icon' => 'variables', 'href' => $opensteadPage('env-groups'), 'active' => $opensteadActive('env-groups'), 'navigate' => false],
+                        ['label' => 'Reusable configurations', 'icon' => 'layers', 'children' => [
+                            ['label' => 'Templates', 'icon' => 'grid', 'href' => $opensteadPage('templates'), 'active' => $opensteadActive('templates'), 'navigate' => false],
+                            ['label' => 'Blueprints', 'icon' => 'file-content', 'href' => $opensteadPage('blueprints'), 'active' => $opensteadActive('blueprints'), 'navigate' => false],
                         ]],
                     ],
                     'Manage' => [
                         ['label' => 'Team', 'icon' => 'teams', 'visible' => $teamWide, 'children' => [
-                            ['label' => 'General', 'icon' => 'settings', 'href' => route('team.index'), 'active' => request()->is('team')],
-                            ['label' => 'Members', 'icon' => 'teams', 'href' => route('team.member.index'), 'active' => request()->is('team/members*')],
-                            ['label' => 'Audit log', 'icon' => 'time-back', 'href' => route('team.audit-log'), 'active' => request()->is('team/audit-log'), 'visible' => auth()->user()?->isAdminOfTeam(currentTeam()->id)],
+                            ['label' => 'General', 'icon' => 'settings', 'href' => $opensteadPage('settings'), 'active' => $opensteadActive('settings'), 'navigate' => false],
+                            ['label' => 'Members', 'icon' => 'teams', 'href' => $opensteadPage('members'), 'active' => $opensteadActive('members'), 'navigate' => false],
+                            ['label' => 'Audit log', 'icon' => 'time-back', 'href' => $opensteadPage('activity'), 'active' => $opensteadActive('activity'), 'navigate' => false, 'visible' => auth()->user()?->isAdminOfTeam(currentTeam()->id)],
                             ['label' => 'Image Scanning', 'icon' => 'shield-alert', 'href' => route('team.image-scanning'), 'active' => request()->is('team/image-scanning')],
                             ['label' => 'Admin View', 'icon' => 'admin', 'href' => route('team.admin-view'), 'active' => request()->is('team/admin'), 'visible' => isInstanceAdmin()],
                             ['label' => 'Danger Zone', 'icon' => 'danger', 'href' => route('team.danger-zone'), 'active' => request()->is('team/danger'), 'visible' => auth()->user()?->can('delete', currentTeam()), 'sectionStart' => true],
                         ]],
-                        ['label' => 'Notifications', 'icon' => 'notifications', 'visible' => $teamWide, 'children' => [
-                            ['label' => 'Email', 'icon' => 'mail', 'href' => route('notifications.email'), 'active' => request()->is('notifications/email')],
-                            ['label' => 'Discord', 'brandIcon' => 'discord', 'href' => route('notifications.discord'), 'active' => request()->is('notifications/discord')],
-                            ['label' => 'Telegram', 'brandIcon' => 'telegram', 'href' => route('notifications.telegram'), 'active' => request()->is('notifications/telegram')],
-                            ['label' => 'Slack', 'brandIcon' => 'slack', 'href' => route('notifications.slack'), 'active' => request()->is('notifications/slack')],
-                            ['label' => 'Pushover', 'brandIcon' => 'pushover', 'href' => route('notifications.pushover'), 'active' => request()->is('notifications/pushover')],
-                            ['label' => 'Webhook', 'icon' => 'destinations', 'href' => route('notifications.webhook'), 'active' => request()->is('notifications/webhook')],
-                        ]],
+                        ['label' => 'Notifications', 'icon' => 'notifications', 'href' => $opensteadPage('notifications'), 'active' => $opensteadActive('notifications'), 'navigate' => false, 'visible' => $teamWide],
+                        ['label' => 'Profile', 'icon' => 'profile', 'href' => $opensteadPage('profile'), 'active' => $opensteadActive('profile'), 'navigate' => false],
                         ['label' => 'Keys & Tokens', 'icon' => 'keys', 'children' => [
-                            ['label' => 'API Tokens', 'icon' => 'code', 'href' => route('security.api-tokens'), 'active' => request()->is('security/api-tokens')],
+                            ['label' => 'API Tokens', 'icon' => 'code', 'href' => $opensteadPage('api-keys'), 'active' => $opensteadActive('api-keys'), 'navigate' => false],
                             ['label' => 'Integration Tokens', 'icon' => 'network', 'href' => route('security.integration-tokens'), 'active' => request()->is('security/integration-tokens'), 'visible' => $teamWide && auth()->user()?->can('viewAny', App\Models\IntegrationToken::class)],
                         ]],
                         ['label' => 'Subscription', 'icon' => 'subscription', 'href' => isCloud() ? route('subscription.show') : '', 'active' => request()->is('subscription*'), 'visible' => $teamWide && isCloud() && auth()->user()->isAdmin()],

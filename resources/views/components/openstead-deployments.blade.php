@@ -36,6 +36,7 @@
         ['Public Repository', 'Deploy a public Git repository.', 'repository', 'sources'],
         ['Private Repository (GitHub App)', 'Import a repository from your connected GitHub account.', 'github', 'sources'],
         ['Docker Image', 'Deploy an existing container image.', 'image', 'layers'],
+        ['Source Archive', 'Upload a ZIP with your application files.', 'archive', 'file-content'],
     ];
 @endphp
 
@@ -140,6 +141,9 @@
                                         <select class="input w-full" name="sourceType">
                                             <option value="github">Import from GitHub</option>
                                             <option value="repository">Public Git URL</option>
+                                        @if (in_array($kind, ['web', 'static'], true))
+                                            <option value="archive">Source archive</option>
+                                        @endif
                                             @if ($kind !== 'static')
                                                 <option value="image">Container image</option>
                                             @endif
@@ -147,6 +151,9 @@
                                     </label>
                                     <label class="block" data-repository hidden>Repository URL<input class="input w-full" name="repository" type="url"></label>
                                     <label class="block" data-repository hidden>Branch<input class="input w-full" name="branch" value="main"></label>
+                                    @if (in_array($kind, ['web', 'static'], true))
+                                        <label class="block" hidden>Source ZIP<input class="input w-full" name="archive" type="file" accept=".zip" disabled></label>
+                                    @endif
                                     <label class="block" data-image hidden>Container image<input class="input w-full" name="image" placeholder="nginx:alpine"></label>
                                 </details>
                             </fieldset>
@@ -195,9 +202,6 @@
                         <details data-openstead-advanced class="space-y-3 rounded-lg border border-neutral-200 p-3 dark:border-white/10">
                             <summary class="cursor-pointer font-semibold">Advanced settings</summary>
                             <label class="block">Region<select class="input w-full" name="region" required></select></label>
-                            @if ($kind === 'web')
-                                <label class="block" data-openstead-capacity hidden>Runtime size<select class="input w-full" name="plan" disabled></select></label>
-                            @endif
                             @if ($hasSource)
                                 <label class="block" data-git-setting>Root directory<input class="input w-full" name="rootDirectory" placeholder="Repository root"></label>
                                 <label class="block" data-git-setting>Build command<input class="input w-full" name="buildCommand" placeholder="Use the detected build command"></label>
@@ -211,7 +215,6 @@
                                 @endif
                             @endif
                         </details>
-                        <p data-openstead-price role="status" class="text-sm"></p>
                         <div class="flex flex-wrap gap-2">
                             <button class="button button-highlighted" type="submit" name="intent" value="save">Create resource</button>
                         </div>

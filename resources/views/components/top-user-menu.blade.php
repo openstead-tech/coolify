@@ -69,7 +69,7 @@
         </div>
         <div class="my-1 h-px bg-neutral-200 dark:bg-white/[0.07]"></div>
 
-        <a href="{{ route('profile') }}" {{ wireNavigate() }} class="listbox-option">
+        <a href="{{ route('onboarding', ['step' => 'openstead-workspace', 'tab' => 'profile']) }}" class="listbox-option">
             <span class="flex items-center gap-2">
                 <x-reicon name="profile" class="size-4 opacity-80" />
                 Profile
@@ -85,7 +85,7 @@
         <div class="my-1 h-px bg-neutral-200 dark:bg-white/[0.07]"></div>
 
         <livewire:settings-dropdown trigger="account-menu" />
-        <a href="https://coolify.io/docs" target="_blank" rel="noopener noreferrer" class="listbox-option">
+        <a href="{{ route('onboarding', ['step' => 'openstead-workspace', 'tab' => 'help']) }}" class="listbox-option">
             <span class="flex items-center gap-2">
                 <x-reicon name="documentation" class="size-4 opacity-80" />
                 Documentation
