@@ -24,12 +24,6 @@
             'active' => request()->routeIs('team.image-scanning'),
             'icon' => 'shield-alert',
         ],
-        isInstanceAdmin() ? [
-            'label' => 'Admin View',
-            'route' => 'team.admin-view',
-            'active' => request()->routeIs('team.admin-view'),
-            'icon' => 'admin',
-        ] : null,
         auth()->user()->can('delete', currentTeam()) ? [
             'label' => 'Danger Zone',
             'route' => 'team.danger-zone',
