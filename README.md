@@ -35,9 +35,13 @@ For a connected preview, route the same-origin `/openstead-api/api/…` prefix t
 
 For Nginx, include `runtime/nginx/openstead-api.conf` in the customer-facing server block before the Coolify fallback. Define the `openstead_api` upstream using the existing private Django API. This preserves the workspace API routes, authentication, GitHub OAuth callbacks, analytics intake, and object storage paths. Django enforces identity, workspace membership, protected-environment permissions, and plan entitlements.
 
-The workspace sidebar opens Openstead's existing project, activity, usage, analytics, integrations, templates, blueprints, storage, team, shared variables, notification, and account endpoints. Resource settings and logs use the existing service IDs. The legacy service Compute link opens Usage, and resource creation uses the backend's included defaults. Billing stays on its existing routes.
+The workspace sidebar opens Openstead's existing project, activity, usage, analytics, integrations, templates, blueprints, storage, team, shared variables, notification, and account endpoints. Resource settings and logs use the existing service IDs. The legacy service Compute link opens Usage, and resource creation uses the backend's included defaults.
 
 The preview displays historical measurements, jobs, and logs from its API database. Live deployments, terminal sessions, database management, and provider actions require the existing Openstead worker, runtime fleet, and provider configuration. Browser ZIP uploads also require the backend's existing private source storage.
+
+### Managed billing
+
+Team → Billing uses the Openstead backend’s Hobby and Pro plans, effective usage limits, Stripe Checkout and Customer Portal. The gateway forwards the Stripe webhook and redirects the existing `/dashboard/billing` return URL into the managed workspace. Set `FRONTEND_URL` to the V3 dashboard origin and configure the Stripe key, Pro Price ID and webhook signing secret on the API. Use matching test credentials and `STRIPE_LIVE_MODE=false` for previews.
 
 [PipeOps pricing](https://pipeops.io/pricing) is the V3 reference for explaining base plan allowances, managed usage, and cost estimates. Stripe and the Openstead backend remain the source for the current plan and prices.
 

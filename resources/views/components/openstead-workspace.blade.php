@@ -20,6 +20,10 @@
         <div data-workspace-panel class="flex min-w-0 flex-col gap-6">
             <x-openstead-team-settings />
         </div>
+    @elseif (request()->query('tab') === 'billing')
+        <div data-workspace-panel class="min-w-0">
+            <x-openstead-team-billing />
+        </div>
     @elseif (request()->query('tab') === 'workspace-danger')
         <div data-workspace-panel class="min-w-0">
             <x-openstead-team-danger-zone />

@@ -146,6 +146,7 @@
                         ['label' => 'Team', 'icon' => 'teams', 'visible' => $teamWide, 'children' => [
                             ['label' => 'General', 'icon' => 'settings', 'href' => $opensteadPage('settings'), 'active' => $opensteadActive('settings'), 'navigate' => false],
                             ['label' => 'Members', 'icon' => 'teams', 'href' => $opensteadPage('members'), 'active' => $opensteadActive('members'), 'navigate' => false],
+                            ['label' => 'Billing', 'icon' => 'subscription', 'href' => $opensteadPage('billing'), 'active' => $opensteadActive('billing'), 'navigate' => false],
                             ['label' => 'Audit log', 'icon' => 'time-back', 'href' => $opensteadPage('activity'), 'active' => $opensteadActive('activity'), 'navigate' => false, 'visible' => auth()->user()?->isAdminOfTeam(currentTeam()->id)],
                             ['label' => 'Image Scanning', 'icon' => 'shield-alert', 'href' => route('team.image-scanning'), 'active' => request()->is('team/image-scanning')],
                             ['label' => 'Danger Zone', 'icon' => 'danger', 'href' => $opensteadPage('workspace-danger'), 'active' => $opensteadActive('workspace-danger'), 'navigate' => false, 'sectionStart' => true],
@@ -156,7 +157,6 @@
                             ['label' => 'API Tokens', 'icon' => 'code', 'href' => $opensteadPage('api-keys'), 'active' => $opensteadActive('api-keys'), 'navigate' => false],
                             ['label' => 'Integration Tokens', 'icon' => 'network', 'href' => route('security.integration-tokens'), 'active' => request()->is('security/integration-tokens'), 'visible' => $teamWide && auth()->user()?->can('viewAny', App\Models\IntegrationToken::class)],
                         ]],
-                        ['label' => 'Subscription', 'icon' => 'subscription', 'href' => isCloud() ? route('subscription.show') : '', 'active' => request()->is('subscription*'), 'visible' => $teamWide && isCloud() && auth()->user()->isAdmin()],
                         ['label' => 'Tags', 'icon' => 'tags', 'href' => route('tags.show'), 'active' => request()->is('tags*', 'canvas/tags'), 'visible' => $teamWide],
                     ],
                 ])->map(fn (array $items) => collect($items)

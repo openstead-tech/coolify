@@ -1,8 +1,9 @@
 import { mutate, post, recordId, request } from "./openstead-api.js";
+import { openBillingDestination, renderBilling } from "./openstead-billing.js";
 import { button, createElement, field, form, link, safeURL, table, urlFor, values } from "./openstead-ui.js";
 
 const labels = {
-    settings: "General", "workspace-danger": "Danger Zone", members: "Members", activity: "Audit log", usage: "Usage",
+    settings: "General", billing: "Billing", "workspace-danger": "Danger Zone", members: "Members", activity: "Audit log", usage: "Usage",
     analytics: "Analytics", security: "Security", github: "GitHub", "env-groups": "Shared Variables",
     notifications: "Notifications", templates: "Templates", blueprints: "Blueprints", storage: "Object Storage",
     webhooks: "Webhooks", observability: "Log & Metrics Drains", registry: "Registries",
@@ -71,6 +72,37 @@ function install(root) {
             await refresh();
             status.textContent = message;
         });
+    }
+
+    let billingChecksRemaining = query.get("checkout") === "complete" ? 8 : 0;
+    async function billing() {
+        const section = panel.querySelector("[data-openstead-billing]");
+        if (!admin) {
+            section.querySelector("[data-billing-content]").hidden = true;
+            section.querySelector("[data-billing-access]").hidden = false;
+            section.hidden = false;
+            return;
+        }
+        const summary = await read("/billing");
+        const awaitingStripe = billingChecksRemaining > 0 && summary.plan !== "pro";
+        const open = kind => () => void run(async () => {
+            const { url } = await post(path + "/billing/" + kind, {});
+            openBillingDestination(url, kind);
+        });
+        renderBilling(section, summary, awaitingStripe, { checkout: open("checkout"), portal: open("portal") });
+        if (awaitingStripe) {
+            billingChecksRemaining--;
+            setTimeout(() => {
+                if (root.isConnected) void run(billing);
+            }, 2500);
+        } else if (query.get("checkout") === "complete") {
+            if (summary.plan !== "pro") status.textContent = "Your payment is still being confirmed. Refresh Billing to check again.";
+            else status.textContent = "Pro is active.";
+            const current = new URL(location.href);
+            current.searchParams.delete("checkout");
+            history.replaceState(history.state, "", current);
+            query.delete("checkout");
+        }
     }
 
     async function settings() {
@@ -640,7 +672,7 @@ function install(root) {
     }
 
     const sections = new Map(Object.entries({
-        settings, "workspace-danger": workspaceDanger, members, activity, usage, analytics: monitoring, security: monitoring, github,
+        settings, billing, "workspace-danger": workspaceDanger, members, activity, usage, analytics: monitoring, security: monitoring, github,
         "env-groups": sharedVariables, notifications, templates, blueprints, storage, profile, "api-keys": apiKeys, "account-security": accountSecurity, help,
         ...Object.fromEntries(Object.keys(integrationKinds).map(key => [key, integrations])),
     }));
