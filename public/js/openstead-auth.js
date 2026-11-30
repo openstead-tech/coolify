@@ -28,11 +28,59 @@ function mount(root) {
     const key = params.get('key');
     const next = destination(params);
     let busy = false;
+    const challenge = form?.querySelector('[data-auth-turnstile]');
+    const submit = form?.querySelector('button[type=submit]');
+    let siteKey;
+    let widget;
+    let token;
 
     function show(target, message) {
         target.textContent = message;
         target.hidden = !message;
     }
+
+    if (challenge) request('/api/bootstrap').then(({ turnstileSiteKey }) => {
+        siteKey = turnstileSiteKey || '';
+        if (!siteKey) {
+            submit.disabled = false;
+            return;
+        }
+        const script = document.createElement('script');
+        script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+        script.async = true;
+        const invalidate = () => {
+            token = undefined;
+            submit.disabled = true;
+        };
+        script.onload = () => {
+            widget = window.turnstile.render(challenge, {
+                sitekey: siteKey,
+                action: mode === 'forgot' ? 'password_reset' : 'signup',
+                theme: 'auto',
+                size: 'flexible',
+                appearance: 'interaction-only',
+                'response-field': false,
+                callback(value) {
+                    token = value;
+                    submit.disabled = busy;
+                },
+                'expired-callback': invalidate,
+                'timeout-callback': invalidate,
+                'error-callback': () => {
+                    invalidate();
+                    show(error, 'The security check could not load. Refresh the page to try again.');
+                },
+            });
+        };
+        script.onerror = () => show(error, 'The security check could not load. Refresh the page to try again.');
+        document.head.append(script);
+    }).catch(() => show(error, 'The security check could not load. Refresh the page to try again.'));
+
+    if (mode === 'complete-signup') request(auth + '/auth/provider/signup').then(({ data }) => {
+        const email = form.elements.email;
+        const primary = data?.email?.find(address => address.primary && address.verified);
+        if (!email.value && primary) email.value = primary.email;
+    }).catch(() => show(error, 'Could not load your provider details. Sign in with your provider again.'));
 
     function advance(result, authenticated = true) {
         if (authenticated && result.meta?.is_authenticated) {
@@ -69,6 +117,7 @@ function mount(root) {
             }
         } finally {
             busy = false;
+            if (siteKey && submit) submit.disabled = !token;
             root.removeAttribute('aria-busy');
         }
     }
@@ -77,7 +126,14 @@ function mount(root) {
         event.preventDefault();
         void run(async () => {
             const data = Object.fromEntries(new FormData(form));
-            if (form.elements.password) form.elements.password.value = '';
+            if (challenge && (siteKey === undefined || (siteKey && !token))) {
+                throw new Error('Complete the security check and try again.');
+            }
+            if (siteKey) {
+                data.turnstileToken = token;
+                token = undefined;
+                submit.disabled = true;
+            }
             if (mode === 'reset' || mode === 'verify') {
                 if (!key) throw new Error('Open the link from your Openstead email to continue.');
                 data.key = key;
@@ -97,6 +153,8 @@ function mount(root) {
                 } else if (!failure.hasErrors && failure.status === 401 && mode === 'verify') {
                     if (!advance(failure, false)) show(status, 'Email verified. You can now sign in.');
                 } else throw failure;
+            } finally {
+                if (widget !== undefined) window.turnstile.reset(widget);
             }
         });
     });

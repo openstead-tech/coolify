@@ -12,7 +12,7 @@
             <p role="alert" data-auth-error class="text-sm text-error" hidden></p>
             <p role="status" data-auth-status class="text-sm" hidden></p>
             @if (in_array($mode, ['login', 'register', 'forgot', 'reset', 'mfa', 'verify', 'complete-signup'], true))
-                <form data-auth-form class="flex flex-col gap-4">
+                <form method="post" data-auth-form class="flex flex-col gap-4">
                     @if (in_array($mode, ['login', 'register', 'forgot', 'complete-signup'], true))
                         <x-forms.input name="email" type="email" label="Email" aria-label="Email" autocomplete="username" required autofocus />
                     @endif
@@ -27,7 +27,10 @@
                     @if ($mode === 'login')
                         <div class="flex justify-end"><a href="/forgot-password" class="auth-text-link">Forgot password?</a></div>
                     @endif
-                    <x-forms.button type="submit" class="w-full justify-center" isHighlighted>
+                    @if (in_array($mode, ['register', 'complete-signup', 'forgot'], true))
+                        <div data-auth-turnstile class="flex min-w-0 justify-center"></div>
+                    @endif
+                    <x-forms.button type="submit" class="w-full justify-center" :disabled="in_array($mode, ['register', 'complete-signup', 'forgot'], true)" isHighlighted>
                         {{ match ($mode) {
                             'register', 'complete-signup' => 'Create account',
                             'forgot' => 'Send reset link',

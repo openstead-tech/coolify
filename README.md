@@ -21,6 +21,12 @@ On the V3 shell, set `OPENSTEAD_AUTH_API` to the private Django API origin, `OPE
 
 Use an isolated V3 API and database for preview testing. Set Django’s `FRONTEND_URL`, allowed hosts, and CSRF origins for the public V3 origin. Register the exact `/accounts/github/login/callback/` and `/accounts/google/login/callback/` URLs with the respective OAuth clients. The GitHub login client and the repository installation app are separate configurations. Passkeys registered for a different relying party require enrollment on the preview host through **Account Security**. A cutover on the original dashboard hostname can retain its existing passkeys and account records.
 
+### Signup abuse protection
+
+The V3 Django API blocks recognized temporary and bot mailboxes when creating accounts. Existing account sign-in and email recovery use the saved account address.
+
+Create a hostname-scoped Managed Turnstile widget for the V3 dashboard. On the V3 Django API set `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`, and `TURNSTILE_REQUIRED=true`. Keep the secret on Django and match `FRONTEND_URL` to the widget hostname. Deploy the updated frontend and API before enabling the flag. The challenge covers password signup, first-time GitHub and Google signup, and password reset requests. Existing linked GitHub, Google, and passkey sign-in use their normal flows. The browser needs access to `https://challenges.cloudflare.com` for the script and iframe.
+
 ## Managed placement in V3
 
 Registration lands on the dashboard. Create a project from Projects or the dashboard, then use New Resource in its environment. The catalog leads to configuration for the selected application, database, or worker. Creating a resource saves its configuration. Deploy starts the saved resource through the existing Openstead queue. Region defaults to automatic placement on Openstead Managed.
