@@ -148,7 +148,7 @@
                             ['label' => 'Members', 'icon' => 'teams', 'href' => $opensteadPage('members'), 'active' => $opensteadActive('members'), 'navigate' => false],
                             ['label' => 'Audit log', 'icon' => 'time-back', 'href' => $opensteadPage('activity'), 'active' => $opensteadActive('activity'), 'navigate' => false, 'visible' => auth()->user()?->isAdminOfTeam(currentTeam()->id)],
                             ['label' => 'Image Scanning', 'icon' => 'shield-alert', 'href' => route('team.image-scanning'), 'active' => request()->is('team/image-scanning')],
-                            ['label' => 'Danger Zone', 'icon' => 'danger', 'href' => route('team.danger-zone'), 'active' => request()->is('team/danger'), 'visible' => auth()->user()?->can('delete', currentTeam()), 'sectionStart' => true],
+                            ['label' => 'Danger Zone', 'icon' => 'danger', 'href' => $opensteadPage('workspace-danger'), 'active' => $opensteadActive('workspace-danger'), 'navigate' => false, 'sectionStart' => true],
                         ]],
                         ['label' => 'Notifications', 'icon' => 'notifications', 'href' => $opensteadPage('notifications'), 'active' => $opensteadActive('notifications'), 'navigate' => false, 'visible' => $teamWide],
                         ['label' => 'Profile', 'icon' => 'profile', 'href' => $opensteadPage('profile'), 'active' => $opensteadActive('profile'), 'navigate' => false],

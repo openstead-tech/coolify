@@ -2,7 +2,7 @@ import { mutate, post, recordId, request } from "./openstead-api.js";
 import { button, createElement, field, form, link, safeURL, table, urlFor, values } from "./openstead-ui.js";
 
 const labels = {
-    settings: "General", members: "Members", activity: "Audit log", usage: "Usage",
+    settings: "General", "workspace-danger": "Danger Zone", members: "Members", activity: "Audit log", usage: "Usage",
     analytics: "Analytics", security: "Security", github: "GitHub", "env-groups": "Shared Variables",
     notifications: "Notifications", templates: "Templates", blueprints: "Blueprints", storage: "Object Storage",
     webhooks: "Webhooks", observability: "Log & Metrics Drains", registry: "Registries",
@@ -75,19 +75,131 @@ function install(root) {
 
     async function settings() {
         const { workspace: record } = await read("");
+        const form = panel.querySelector("[data-team-general]");
+        const fields = form.elements;
         const configuration = record.configuration;
-        panel.replaceChildren(values([["Workspace", record.name], ["Role", record.role], ["Default region", configuration.defaultRegion]]));
-        if (!admin) return;
-        panel.append(form([
-            field("name", "Name", { value: record.name, required: true }),
-            field("description", "Description", { value: configuration.description }),
-            field("timezone", "Time zone", { value: configuration.timezone, required: true }),
-            field("defaultRegion", "Default region", { value: configuration.defaultRegion,
-                options: overview.catalog.regions.map(region => [region.id, region.name]) }),
-            field("notificationEmail", "Verified notification email", { value: configuration.notificationEmail, type: "email" }),
-            field("overlappingDeploys", "Overlapping deployments", { value: configuration.overlappingDeploys,
-                options: [["cancel", "Cancel older deployment"], ["queue", "Queue deployments"]] }),
-        ], "Save", ({ name, ...configuration }) => save("PATCH", "", { name, configuration }, settings)));
+        const region = fields.namedItem("defaultRegion");
+        region.replaceChildren(...overview.catalog.regions.map(({ name, id }) => new Option(name, id)));
+        if (!Array.from(region.options).some(option => option.value === configuration.defaultRegion)) {
+            region.add(new Option(configuration.defaultRegion, configuration.defaultRegion));
+        }
+        const requireMfa = fields.namedItem("requireMfa");
+        const canEnforceMfa = record.entitlements?.features?.["enforce-mfa"] || configuration.requireMfa;
+        const { name, id } = record;
+        const fieldValues = { ...configuration, name };
+        for (const input of fields) {
+            if (!input.name) continue;
+            input.value = fieldValues[input.name] ?? "";
+            input.disabled = !admin;
+        }
+        const avatar = form.querySelector("[data-team-avatar]");
+        const avatarColor = fields.namedItem("avatarColor");
+        avatar.textContent = [...name][0]?.toUpperCase() ?? "";
+        avatar.style.backgroundColor = avatarColor.value;
+        avatarColor.onchange = () => { avatar.style.backgroundColor = avatarColor.value; };
+        requireMfa.disabled = !admin || !canEnforceMfa;
+        form.querySelector("[data-team-mfa-hint]").textContent = canEnforceMfa
+            ? "Set up two-factor authentication in Account Security before requiring it for your workspace."
+            : "Workspace two-factor enforcement requires Pro.";
+        form.querySelector("[data-team-id]").textContent = id;
+        form.querySelector("[data-team-account-security]").href = href("account-security");
+        form.querySelector("[data-team-save]").hidden = !admin;
+        form.onsubmit = event => {
+            event.preventDefault();
+            if (!admin) return;
+            const { name, requireMfa, ...configuration } = Object.fromEntries(new FormData(form));
+            if (requireMfa !== undefined) configuration.requireMfa = requireMfa === "true";
+            save("PATCH", "", { name, configuration }, settings, "Workspace settings saved.");
+        };
+        form.hidden = false;
+        panel.querySelector("[data-team-documents]").hidden = false;
+        panel.querySelector("[data-team-export]").onclick = () => void run(exportConfiguration);
+        find("context").textContent = name;
+        find("select").selectedOptions[0].textContent = name;
+    }
+
+    async function exportConfiguration() {
+        const environmentGroups = [];
+        let cursor;
+        do {
+            const { groups, page } = await read(urlFor("/env-groups", { limit: 200, ...(cursor && { cursor }) }));
+            environmentGroups.push(...groups.map(({ id, name, environmentId, serviceIds }) => ({
+                id, name, environmentId, serviceIds,
+            })));
+            cursor = page?.nextCursor;
+        } while (cursor);
+        const inventory = {
+            workspace: { id: workspace.id, name: find("context").textContent },
+            projects: overview.projects.map(({ id, name, environments }) => ({
+                id, name, environments: environments.map(({ id, name, protected: isProtected, isolated }) => ({
+                    id, name, protected: isProtected, isolated,
+                })),
+            })),
+            services: overview.services.map(({ id, name, kind, projectId, environmentId }) => ({
+                id, name, kind, projectId, environmentId,
+            })),
+            environmentGroups,
+            exportedAt: new Date().toISOString(),
+        };
+        const download = document.createElement("a");
+        download.href = URL.createObjectURL(new Blob([JSON.stringify(inventory, null, 2)], { type: "application/json" }));
+        download.download = "openstead-workspace-inventory.json";
+        download.click();
+        setTimeout(() => URL.revokeObjectURL(download.href), 1000);
+        status.textContent = "Configuration exported.";
+    }
+
+    async function workspaceDanger() {
+        const container = panel.querySelector("[data-team-danger]");
+        const danger = container.querySelector("[data-team-danger-zone]");
+        const owner = workspace.role === "owner";
+        if (owner) {
+            const { members } = await read("/members");
+            const candidates = members.filter(item => item.role !== "owner");
+            if (candidates.length) {
+                const transfer = container.querySelector("[data-team-transfer]");
+                const member = transfer.elements.namedItem("member");
+                member.replaceChildren(new Option("Select a member", ""),
+                    ...candidates.map(item => new Option(item.email, item.id)));
+                transfer.onsubmit = event => {
+                    event.preventDefault();
+                    const { confirm, member } = Object.fromEntries(new FormData(transfer));
+                    void run(async () => {
+                        await mutate("POST", path + "/members/" + member + "/transfer", { confirm });
+                        location.assign(href("members"));
+                    });
+                };
+                container.querySelector("[data-team-ownership]").hidden = false;
+            }
+        }
+        danger.querySelector("[data-team-danger-description]").textContent = owner
+            ? "Permanently delete this workspace. Remove its services before deleting it."
+            : "Leave this workspace. You will need a new invitation to return.";
+        danger.querySelector("button").textContent = owner ? "Delete workspace" : "Leave workspace";
+        danger.addEventListener("openstead-workspace-confirm", async event => {
+            const form = event.detail;
+            const feedback = form.querySelector("[data-team-danger-error]");
+            const submit = form.querySelector("button[type=submit]");
+            if (submit.disabled) return;
+            feedback.hidden = true;
+            const { confirm } = Object.fromEntries(new FormData(form));
+            if (confirm !== workspace.name) {
+                feedback.textContent = "Enter the exact workspace name to confirm.";
+                feedback.hidden = false;
+                return;
+            }
+            submit.disabled = true;
+            try {
+                await mutate(owner ? "DELETE" : "POST", path + (owner ? "" : "/members/me/leave"), { confirm });
+                const next = overview.workspaces.find(item => item.id !== workspace.id);
+                location.assign(next ? href("settings", { workspace: next.id }) : "/projects");
+            } catch (failure) {
+                feedback.textContent = failure.message;
+                feedback.hidden = false;
+                submit.disabled = false;
+            }
+        });
+        container.hidden = false;
     }
 
     async function members() {
@@ -518,7 +630,7 @@ function install(root) {
     }
 
     const sections = new Map(Object.entries({
-        settings, members, activity, usage, analytics: monitoring, security: monitoring, github,
+        settings, "workspace-danger": workspaceDanger, members, activity, usage, analytics: monitoring, security: monitoring, github,
         "env-groups": sharedVariables, notifications, templates, blueprints, storage, profile, "api-keys": apiKeys, "account-security": accountSecurity, help,
         ...Object.fromEntries(Object.keys(integrationKinds).map(key => [key, integrations])),
     }));
@@ -532,7 +644,7 @@ function install(root) {
         overview = await request(urlFor("/api/v1/console", params));
         workspace = overview.workspace;
         if (!workspace) throw new Error("Create or join a workspace to continue.");
-        if (overview.accessError) throw new Error(overview.accessError);
+        if (overview.accessError && !["profile", "account-security"].includes(tab)) throw new Error(overview.accessError);
         path = "/api/v1/workspaces/" + workspace.id;
         admin = ["owner", "admin"].includes(workspace.role);
         writable = workspace.role !== "viewer";

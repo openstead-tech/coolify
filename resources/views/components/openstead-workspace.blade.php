@@ -16,7 +16,17 @@
         <label class="block">Password<input name="password" class="input w-full" type="password" autocomplete="current-password" required></label>
         <button type="submit" class="button button-highlighted">Sign in to Openstead</button>
     </form>
-    <x-application.settings-section title="" class="min-w-0">
-        <div data-workspace-panel class="min-w-0 space-y-4"></div>
-    </x-application.settings-section>
+    @if (request()->query('tab', 'settings') === 'settings')
+        <div data-workspace-panel class="flex min-w-0 flex-col gap-6">
+            <x-openstead-team-settings />
+        </div>
+    @elseif (request()->query('tab') === 'workspace-danger')
+        <div data-workspace-panel class="min-w-0">
+            <x-openstead-team-danger-zone />
+        </div>
+    @else
+        <x-application.settings-section title="" class="min-w-0">
+            <div data-workspace-panel class="min-w-0 space-y-4"></div>
+        </x-application.settings-section>
+    @endif
 </section>

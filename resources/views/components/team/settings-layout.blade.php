@@ -24,13 +24,6 @@
             'active' => request()->routeIs('team.image-scanning'),
             'icon' => 'shield-alert',
         ],
-        auth()->user()->can('delete', currentTeam()) ? [
-            'label' => 'Danger Zone',
-            'route' => 'team.danger-zone',
-            'active' => request()->routeIs('team.danger-zone'),
-            'icon' => 'danger',
-            'sectionStart' => true,
-        ] : null,
     ])->filter();
 @endphp
 
