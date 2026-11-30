@@ -1,0 +1,257 @@
+import { post, recordId, request } from "./openstead-api.js";
+
+const managedKinds = new Set(["web", "static", "private", "worker", "cron", "postgres", "mysql", "redis"]);
+const panelClass = "rounded-xl border border-neutral-200 dark:border-white/10";
+
+function element(tag, text, className) {
+    const node = document.createElement(tag);
+    if (text) node.textContent = text;
+    if (className) node.className = className;
+    return node;
+}
+
+function link(label, href, className = "button") {
+    const node = element("a", label, className);
+    node.href = href;
+    return node;
+}
+
+function deploymentLink(params) {
+    return "/onboarding?" + new URLSearchParams({ step: "openstead-deploy", ...params });
+}
+
+function httpLink(value) {
+    if (typeof value !== "string") return null;
+    try {
+        const url = new URL(value);
+        return ["https:", "http:"].includes(url.protocol) && !url.username && !url.password ? url.href : null;
+    } catch {
+        return null;
+    }
+}
+
+function groupProjects(projects, services) {
+    const grouped = new Map(projects.map(project => [project.id, { project, services: [] }]));
+    const unassigned = [];
+    for (const service of services) {
+        const group = grouped.get(service.projectId);
+        (group?.services ?? unassigned).push(service);
+    }
+    return { groups: [...grouped.values()], unassigned };
+}
+
+function install(root) {
+    const find = name => root.querySelector(`[data-project-${name}]`);
+    const list = find("list");
+    const status = find("status");
+    const error = find("error");
+    const retry = find("retry");
+    const workspace = find("workspace");
+    const search = find("search");
+    const login = find("login");
+    const create = find("create");
+    const newProject = find("new");
+    const initialWorkspace = new URLSearchParams(location.search).get("workspace");
+    let requestedWorkspace = recordId.test(initialWorkspace) ? initialWorkspace : "";
+    let overview;
+    let busy = false;
+    let createAttempt;
+
+    function serviceRows(services) {
+        const rows = element("ul", "", "divide-y divide-neutral-200 dark:divide-white/10");
+        for (const service of services) {
+            const row = element("li", "", "flex flex-wrap items-center justify-between gap-2 py-2");
+            const info = element("div");
+            const type = overview.catalog.serviceTypes.find(({ id }) => id === service.kind)?.name ?? service.kind;
+            const state = (service.displayStatus || service.status).replaceAll("_", " ");
+            info.append(element("p", service.name, "break-all font-medium"),
+                element("p", `${type} · ${state}`, "text-sm text-neutral-500 dark:text-fg-dim"));
+            row.append(info);
+            const actions = element("div", "", "flex flex-wrap gap-2");
+            const url = httpLink(service.url);
+            if (url) actions.append(link("Open app", url));
+            if (managedKinds.has(service.kind) && (service.deploymentId ||
+                (service.status === "draft" && overview.workspace.role !== "viewer"))) {
+                const params = { workspace: overview.selected, resource: service.kind, service: service.id };
+                if (service.deploymentId) params.deployment = service.deploymentId;
+                actions.append(link(service.deploymentId ? "View deployment" : "Open draft", deploymentLink(params)));
+            }
+            if (actions.children.length) row.append(actions);
+            rows.append(row);
+        }
+        return rows;
+    }
+
+    function groupBody(group, services) {
+        const body = element("div", "", "space-y-3 border-t border-neutral-200 px-4 py-3 dark:border-white/10");
+        if (overview.workspace.role !== "viewer" && group.project) {
+            body.append(link("Add resource", deploymentLink({ workspace: overview.selected, project: group.project.id })));
+        }
+        const environments = group.project?.environments ?? [];
+        const byEnvironment = new Map(environments.map(({ id }) => [id, []]));
+        const withoutEnvironment = [];
+        for (const service of services) {
+            (byEnvironment.get(service.environmentId) ?? withoutEnvironment).push(service);
+        }
+        for (const env of environments) {
+            const entries = byEnvironment.get(env.id);
+            if (!entries.length) continue;
+            body.append(element("h3", env.name, "text-sm font-semibold"), serviceRows(entries));
+        }
+        if (withoutEnvironment.length) {
+            if (group.project) body.append(element("h3", "No environment", "text-sm font-semibold"));
+            body.append(serviceRows(withoutEnvironment));
+        }
+        if (!services.length) body.append(element("p", "No services in this project.", "text-sm text-neutral-500"));
+        return body;
+    }
+
+    function render(focusProject) {
+        const openGroups = new Set([...list.querySelectorAll("details[open]")].map(node => node.dataset.group));
+        list.replaceChildren();
+        const query = search.value.trim().toLowerCase();
+        const { groups, unassigned } = groupProjects(overview.projects, overview.services);
+        if (unassigned.length) groups.push({ project: null, services: unassigned });
+        for (const group of groups) {
+            const project = group.project;
+            const id = project?.id ?? "unassigned";
+            const name = project?.name ?? "Unassigned services";
+            const matchesGroup = name.toLowerCase().includes(query);
+            const services = matchesGroup ? group.services : group.services.filter(service =>
+                service.name.toLowerCase().includes(query));
+            if (!matchesGroup && !services.length) continue;
+
+            const detail = element("details", "", panelClass);
+            detail.dataset.group = id;
+            detail.open = !!query || openGroups.has(id) || id === focusProject || !project;
+            const summary = element("summary", "", "cursor-pointer px-4 py-3 font-semibold");
+            summary.append(element("span", name), element("span",
+                `${services.length} ${services.length === 1 ? "service" : "services"}`,
+                "ml-2 text-sm font-normal text-neutral-500 dark:text-fg-dim"));
+            const body = groupBody(group, services);
+            if (project?.description) body.prepend(element("p", project.description, "text-sm text-neutral-500"));
+            detail.append(summary, body);
+            list.append(detail);
+            if (id === focusProject) summary.focus();
+        }
+        if (!list.children.length) list.append(element("p", query ? "No matching projects or services." : "No projects or services yet.", "py-3 text-sm"));
+    }
+
+    async function load(id = requestedWorkspace) {
+        requestedWorkspace = id;
+        status.textContent = "Loading projects…";
+        retry.hidden = true;
+        login.hidden = true;
+        find("toolbar").hidden = find("actions").hidden = true;
+        create.hidden = true;
+        list.replaceChildren();
+        try {
+            const query = new URLSearchParams({ mode: "overview", strict: "1" });
+            if (id) query.set("workspace", id);
+            overview = await request("/api/v1/console?" + query);
+            workspace.replaceChildren(...overview.workspaces.map(item => new Option(item.name, item.id)));
+            workspace.value = overview.selected;
+            find("toolbar").hidden = !overview.workspaces.length;
+            search.disabled = !overview.workspace || !!overview.accessError;
+            const title = root.querySelector("#openstead-projects-title a");
+            if (title && overview.selected) title.href = "/projects?" + new URLSearchParams({ workspace: overview.selected });
+            if (overview.accessError || !overview.workspace) {
+                status.textContent = overview.accessError || "No Openstead workspace is available for this account.";
+                return;
+            }
+            status.textContent = "";
+            find("import").href = deploymentLink({ resource: "web", workspace: overview.selected });
+            find("actions").hidden = overview.workspace.role === "viewer";
+            render();
+        } catch (failure) {
+            status.textContent = failure.status === 401 ? "Sign in to your Openstead workspace." : "";
+            login.hidden = failure.status !== 401;
+            if (failure.status !== 401) {
+                retry.hidden = false;
+                throw failure;
+            }
+        }
+    }
+
+    async function run(callback) {
+        if (busy) return;
+        busy = true;
+        error.hidden = true;
+        root.setAttribute("aria-busy", "true");
+        workspace.disabled = true;
+        login.inert = create.inert = true;
+        newProject.disabled = true;
+        try {
+            await callback();
+        } catch (failure) {
+            error.textContent = failure.message;
+            error.hidden = false;
+        } finally {
+            busy = false;
+            root.removeAttribute("aria-busy");
+            workspace.disabled = false;
+            login.inert = create.inert = false;
+            newProject.disabled = false;
+        }
+    }
+
+    retry.addEventListener("click", () => void run(() => load()));
+    search.addEventListener("input", () => render());
+    workspace.addEventListener("change", () => {
+        const url = new URL(location.href);
+        url.searchParams.set("workspace", workspace.value);
+        history.replaceState(history.state, "", url);
+        search.value = "";
+        createAttempt = null;
+        void run(() => load(workspace.value));
+    });
+    login.addEventListener("submit", event => {
+        event.preventDefault();
+        const credentials = Object.fromEntries(new FormData(login));
+        login.elements.password.value = "";
+        void run(async () => {
+            await post("/api/auth/browser/v1/auth/login", credentials);
+            await load();
+        });
+    });
+    newProject.addEventListener("click", () => {
+        create.hidden = false;
+        create.elements.name.focus();
+    });
+    find("cancel").addEventListener("click", () => {
+        create.reset();
+        create.hidden = true;
+        newProject.focus();
+    });
+    create.addEventListener("submit", event => {
+        event.preventDefault();
+        const payload = { name: create.elements.name.value.trim(), description: create.elements.description.value.trim() };
+        const key = JSON.stringify([overview.selected, payload]);
+        if (createAttempt?.key !== key) createAttempt = { key, id: crypto.randomUUID() };
+        void run(async () => {
+            const { project } = await post(`/api/v1/workspaces/${overview.selected}/projects`, payload, createAttempt.id);
+            const projects = overview.projects.filter(item => item.id !== project.id);
+            overview.projects = [...projects, project].sort((a, b) => a.name.localeCompare(b.name));
+            create.reset();
+            create.hidden = true;
+            createAttempt = null;
+            search.value = "";
+            render(project.id);
+            status.textContent = `Created ${project.name}.`;
+        });
+    });
+    void run(() => load());
+    return () => void run(() => load());
+}
+
+const installed = new WeakMap();
+function installProjects() {
+    const root = document.querySelector("[data-openstead-projects]");
+    if (root && !installed.has(root)) installed.set(root, install(root));
+}
+
+installProjects();
+document.addEventListener("livewire:navigated", installProjects);
+window.addEventListener("pageshow", event => {
+    if (event.persisted) installed.get(document.querySelector("[data-openstead-projects]"))?.();
+});

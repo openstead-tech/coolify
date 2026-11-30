@@ -1,38 +1,9 @@
 import { watchDeployment } from "./openstead-deployment-progress.js";
 import { githubPicker } from "./openstead-github-picker.js";
 
-// Keep the managed flow on the Openstead browser session, distinct from
-// Coolify's self-hosted team and server credentials.
-const api = "/openstead-api";
-const recordId = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
+import { post, recordId, request } from "./openstead-api.js";
+
 const databases = new Set(["postgres", "mysql", "redis"]);
-
-class RequestError extends Error {
-    constructor(status, body) {
-        super(body?.errors?.map(({ message }) => message).filter(Boolean).join(" ") || "Openstead could not complete the request.");
-        this.status = status;
-    }
-}
-
-async function request(path, options) {
-    const response = await fetch(api + path, { ...options, credentials: "same-origin", cache: "no-store", signal: options?.signal ? AbortSignal.any([options.signal, AbortSignal.timeout(15000)]) : AbortSignal.timeout(15000) });
-    const body = await response.json().catch(() => null);
-    if (!response.ok || !body) throw new RequestError(response.status, body);
-    return body;
-}
-
-async function post(path, payload, requestId) {
-    const { csrfToken } = await request("/api/bootstrap");
-    return request(path, {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json",
-            "X-CSRFToken": csrfToken,
-            ...(requestId && { "Idempotency-Key": requestId }),
-        },
-        body: JSON.stringify(payload),
-    });
-}
 
 function options(select, entries, selected) {
     select.replaceChildren(...entries.map(({ id, name }) => new Option(name, id)));
@@ -76,6 +47,7 @@ function install(root) {
     if (!recordId.test(tracking.workspaceId) || !recordId.test(tracking.serviceId) ||
         (tracking.deploymentId && !recordId.test(tracking.deploymentId))) tracking = null;
 
+    const requestedProject = returning.get("project");
     const returnWorkspace = tracking?.workspaceId ?? (recordId.test(returning.get("workspace")) ? returning.get("workspace") : "");
     const servicePath = ({ workspaceId, serviceId }) => `/api/v1/workspaces/${workspaceId}/services/${serviceId}`;
 
@@ -195,7 +167,8 @@ function install(root) {
             }
             if (!writable.some(({ id }) => id === overview.selected)) return overviewFor(writable[0].id);
             if (overview.accessError) throw new Error(overview.accessError);
-            options(field("project"), [{ id: "new", name: "Create a project" }, ...overview.projects], "new");
+            options(field("project"), [{ id: "new", name: "Create a project" }, ...overview.projects],
+                overview.selected === returnWorkspace ? requestedProject : "new");
             options(field("workspace"), writable, overview.selected);
             options(field("region"), overview.catalog.regions.map(region => region.id === "auto"
                 ? { ...region, name: "Automatic placement" } : region), "auto");

@@ -24,7 +24,10 @@
     $requestedWorkspace = request()->query('workspace');
     $workspaceQuery = is_string($requestedWorkspace) && \Illuminate\Support\Str::isUuid($requestedWorkspace)
         ? ['workspace' => $requestedWorkspace] : [];
-    $deployments = route('onboarding', ['step' => 'openstead-deploy'] + $workspaceQuery);
+    $requestedProject = request()->query('project');
+    $projectQuery = is_string($requestedProject) && \Illuminate\Support\Str::isUuid($requestedProject)
+        ? ['project' => $requestedProject] : [];
+    $deployments = route('onboarding', ['step' => 'openstead-deploy'] + $workspaceQuery + $projectQuery);
 @endphp
 
 <div class="application-settings-form w-full max-w-3xl">
@@ -48,7 +51,7 @@
                     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         @foreach ($resources as $id => [$name, $description])
                             <a class="rounded-xl border border-neutral-200 bg-white p-4 shadow-sm transition-colors hover:border-coollabs dark:border-white/[0.08] dark:bg-panel"
-                                href="{{ route('onboarding', ['step' => 'openstead-deploy', 'resource' => $id] + $workspaceQuery) }}">
+                                href="{{ route('onboarding', ['step' => 'openstead-deploy', 'resource' => $id] + $workspaceQuery + $projectQuery) }}">
                                 <span class="block text-sm font-semibold">{{ $name }}</span>
                                 <span class="mt-1 block text-sm text-neutral-500 dark:text-fg-dim">{{ $description }}</span>
                             </a>

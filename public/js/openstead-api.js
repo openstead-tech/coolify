@@ -1,0 +1,31 @@
+// Keep the managed flow on the Openstead browser session, distinct from
+// Coolify's self-hosted team and server credentials.
+const api = "/openstead-api";
+export const recordId = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
+
+class RequestError extends Error {
+    constructor(status, body) {
+        super(body?.errors?.map(({ message }) => message).filter(Boolean).join(" ") || "Openstead could not complete the request.");
+        this.status = status;
+    }
+}
+
+export async function request(path, options) {
+    const response = await fetch(api + path, { ...options, credentials: "same-origin", cache: "no-store", signal: options?.signal ? AbortSignal.any([options.signal, AbortSignal.timeout(15000)]) : AbortSignal.timeout(15000) });
+    const body = await response.json().catch(() => null);
+    if (!response.ok || !body) throw new RequestError(response.status, body);
+    return body;
+}
+
+export async function post(path, payload, requestId) {
+    const { csrfToken } = await request("/api/bootstrap");
+    return request(path, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": csrfToken,
+            ...(requestId && { "Idempotency-Key": requestId }),
+        },
+        body: JSON.stringify(payload),
+    });
+}
