@@ -45,6 +45,7 @@ function install(root) {
     async function run(action) {
         if (busy) return;
         busy = true;
+        status.textContent = "";
         error.hidden = true;
         panel.inert = login.inert = true;
         root.setAttribute("aria-busy", "true");
@@ -270,9 +271,17 @@ function install(root) {
             panel.append(values(Object.entries(record.connection).map(([key, value]) => [key, Array.isArray(value) ? value.join(", ") : String(value)])),
                 button("Refresh", () => save("POST", "/integrations/" + record.id + "/refresh", {}, integrations, "Refresh queued.")));
         } else if (tab !== "registry") {
-            const { deliveries } = await read("/integrations/" + record.id + "/deliveries");
-            panel.append(heading("Deliveries"), table(["Event", "Status", "Created"], deliveries.map(item =>
-                [item.event, item.status, displayDate(item.createdAt)]), "No deliveries yet."));
+            const integrationPath = "/integrations/" + record.id;
+            const { deliveries } = await read(integrationPath + "/deliveries");
+            const canSend = ["active", "retrying", "failed"].includes(record.status);
+            panel.append(heading("Deliveries"));
+            if (canSend) panel.append(button("Send test delivery", () =>
+                save("POST", integrationPath + "/test", {}, integrations, "Test delivery queued.")));
+            panel.append(table(["Event", "Status", "Created", "Actions"], deliveries.map(item => [
+                item.event, item.status, displayDate(item.createdAt),
+                canSend && item.status === "failed" ? button("Retry", () =>
+                    save("POST", integrationPath + "/retry", { deliveryId: item.id }, integrations, "Delivery queued for retry.")) : "—",
+            ]), "No deliveries yet."));
         }
     }
 
