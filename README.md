@@ -13,7 +13,13 @@ The asset build writes `public/build`. Coolify's Blade pages require server-rend
 
 ## Coolify runtime overlay
 
-Copy `runtime/app/` into the Coolify shell's `app/` directory at build or startup along with the frontend files. The overlay removes the automatic Coolify onboarding redirect while retaining account, team, verification, and subscription checks. It also replaces the old server onboarding component with the managed project and resource entry point. The bare `/onboarding` URL redirects to the dashboard. Explicit deployment links and GitHub callbacks still use the existing path with `step=openstead-deploy`.
+Copy `runtime/app/` and `runtime/config/` into the Coolify shell’s `app/` and `config/` directories at build or startup along with the frontend files. The overlay removes the automatic Coolify onboarding redirect while retaining account, team, verification, and subscription checks. It also replaces the old server onboarding component with the managed project and resource entry point. The bare `/onboarding` URL redirects to the dashboard. Explicit deployment links and GitHub callbacks still use the existing path with `step=openstead-deploy`.
+
+### Openstead sign-in
+
+On the V3 shell, set `OPENSTEAD_AUTH_API` to the private Django API origin, `OPENSTEAD_PUBLIC_ORIGIN` to the public V3 HTTPS origin, and `OPENSTEAD_AUTH_COOKIE` to Django’s session cookie name (defaults to `runivo_session`). Keep the shell private behind the gateway. Django owns password, provider, and passkey sign-in and validates the session on the shell’s authenticated requests. V3 reuses the Openstead account records and provider links from the connected Django database.
+
+Use an isolated V3 API and database for preview testing. Set Django’s `FRONTEND_URL`, allowed hosts, and CSRF origins for the public V3 origin. Register the exact `/accounts/github/login/callback/` and `/accounts/google/login/callback/` URLs with the respective OAuth clients. The GitHub login client and the repository installation app are separate configurations. Passkeys registered for a different relying party require enrollment on the preview host through **Account Security**. A cutover on the original dashboard hostname can retain its existing passkeys and account records.
 
 ## Managed placement in V3
 

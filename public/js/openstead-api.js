@@ -8,6 +8,9 @@ class RequestError extends Error {
         super(body?.errors?.map(({ message }) => message).filter(Boolean).join(" ") || "Openstead could not complete the request.");
         this.status = status;
         this.meta = body?.meta;
+        this.data = body?.data;
+        this.hasErrors = !!body?.errors?.length;
+
     }
 }
 

@@ -1,4 +1,5 @@
 import { mutate, post, recordId, request } from "./openstead-api.js";
+import { passkeysSupported, registerPasskey, authenticatePasskey } from "./openstead-passkeys.js";
 import { openBillingDestination, renderBilling } from "./openstead-billing.js";
 import { button, createElement, field, form, link, safeURL, table, urlFor, values } from "./openstead-ui.js";
 
@@ -599,6 +600,13 @@ function install(root) {
                         setup.replaceChildren();
                         await action();
                     }, true)));
+                    if (passkeysSupported() && (authenticators.data ?? []).some(item => item.type === "webauthn")) {
+                        setup.append(button("Confirm with a passkey", () => securityAction(async () => {
+                            await authenticatePasskey("reauthenticate");
+                            setup.replaceChildren();
+                            await action();
+                        }, true)));
+                    }
                 }
             });
         }
@@ -627,6 +635,14 @@ function install(root) {
                             status.textContent = "Two-factor authentication enabled.";
                         })), button("Cancel", () => setup.replaceChildren()));
             })));
+        }
+        if (passkeysSupported()) {
+            panel.append(heading("Passkeys"), form([field("name", "Passkey name", { required: true })], "Add passkey",
+                ({ name }) => securityAction(async () => {
+                    await registerPasskey(name);
+                    await accountSecurity();
+                    status.textContent = "Passkey added.";
+                })));
         }
         panel.append(heading(account.profile.hasPassword ? "Change password" : "Set password"), form(
             passwords, "Update password", data => void run(async () => {

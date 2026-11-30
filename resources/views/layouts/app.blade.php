@@ -1,6 +1,9 @@
 @extends('layouts.base')
 @section('body')
     @parent
+    @if (\App\Support\OpensteadSession::enabled())
+        <script type="module" src="{{ asset('js/openstead-auth.js') }}"></script>
+    @endif
     @if (isSubscribed() || !isCloud())
         <livewire:layout-popups />
     @endif

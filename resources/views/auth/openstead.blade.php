@@ -1,0 +1,70 @@
+@php($mode = request()->query('mode') ?? match (request()->path()) {
+    'register' => 'register',
+    'forgot-password' => 'forgot',
+    'reset-password' => 'reset',
+    'two-factor-challenge' => 'mfa',
+    default => 'login',
+})
+<x-layout-simple>
+    <x-auth.shell title="Openstead" description="Sign in to manage your projects and services.">
+        <script type="module" src="{{ asset('js/openstead-auth.js') }}"></script>
+        <div data-openstead-auth data-mode="{{ $mode }}" class="flex flex-col gap-4">
+            <p role="alert" data-auth-error class="text-sm text-error" hidden></p>
+            <p role="status" data-auth-status class="text-sm" hidden></p>
+            @if (in_array($mode, ['login', 'register', 'forgot', 'reset', 'mfa', 'verify', 'complete-signup'], true))
+                <form data-auth-form class="flex flex-col gap-4">
+                    @if (in_array($mode, ['login', 'register', 'forgot', 'complete-signup'], true))
+                        <x-forms.input name="email" type="email" label="Email" aria-label="Email" autocomplete="username" required autofocus />
+                    @endif
+                    @if (in_array($mode, ['login', 'register', 'reset'], true))
+                        <x-forms.input name="password" type="password" label="Password" aria-label="Password" :copyable="false"
+                            :autocomplete="$mode === 'login' ? 'current-password' : 'new-password'" required />
+                    @endif
+                    @if ($mode === 'mfa')
+                        <x-forms.input name="code" label="Authenticator or recovery code" aria-label="Authenticator or recovery code"
+                            autocomplete="one-time-code" required />
+                    @endif
+                    @if ($mode === 'login')
+                        <div class="flex justify-end"><a href="/forgot-password" class="auth-text-link">Forgot password?</a></div>
+                    @endif
+                    <x-forms.button type="submit" class="w-full justify-center" isHighlighted>
+                        {{ match ($mode) {
+                            'register', 'complete-signup' => 'Create account',
+                            'forgot' => 'Send reset link',
+                            'reset' => 'Set new password',
+                            'mfa' => 'Verify sign-in',
+                            'verify' => 'Verify email',
+                            default => 'Sign in',
+                        } }}
+                    </x-forms.button>
+                </form>
+            @endif
+
+            @if (in_array($mode, ['login', 'mfa'], true))
+                <x-forms.button type="button" data-auth-passkey class="w-full justify-center" hidden>Sign in with a passkey</x-forms.button>
+            @endif
+            @if (in_array($mode, ['login', 'register'], true))
+                <div data-auth-providers hidden>
+                    <div class="auth-divider"><span>Or continue with</span></div>
+                    <div class="flex flex-col gap-2">
+                        @foreach (['github' => 'GitHub', 'google' => 'Google'] as $provider => $label)
+                            <x-forms.button type="button" data-auth-provider="{{ $provider }}" class="w-full justify-center" hidden>
+                                <img class="size-5 shrink-0 {{ $provider === 'github' ? 'dark:invert' : '' }}"
+                                    src="{{ asset('svgs/'.$provider.'.svg') }}" alt="">
+                                Continue with {{ $label }}
+                            </x-forms.button>
+                        @endforeach
+                    </div>
+                </div>
+            @endif
+        </div>
+        <x-slot:footer>
+            @if ($mode === 'login')
+                <span>New to Openstead?</span>
+                <a href="/register" class="auth-text-link">Create an account</a>
+            @else
+                <a href="/login" class="auth-text-link">Back to sign in</a>
+            @endif
+        </x-slot:footer>
+    </x-auth.shell>
+</x-layout-simple>

@@ -4,9 +4,10 @@
 
 @php
     $user = auth()->user();
-    $userName = $user?->name ?? 'Account';
-    $userEmail = $user?->email ?? '';
-    $userInitial = strtoupper(mb_substr($user?->name ?: ($user?->email ?: 'A'), 0, 1));
+    $identity = request()->attributes->get('openstead.identity');
+    $userName = ($identity['name'] ?? $user?->name) ?: 'Account';
+    $userEmail = $identity['email'] ?? $user?->email ?? '';
+    $userInitial = strtoupper(mb_substr($userName ?: ($userEmail ?: 'A'), 0, 1));
 @endphp
 <div @class(['relative', 'min-w-0 flex-1' => $sidebar]) x-data="{
     open: false,
@@ -114,8 +115,9 @@
 
         <div class="my-1 h-px bg-neutral-200 dark:bg-white/[0.07]"></div>
 
-        <form action="/logout" method="POST">
+        <form action="/logout" method="POST" @if (\App\Support\OpensteadSession::enabled()) data-openstead-logout @endif>
             @csrf
+            <p role="alert" class="text-sm text-error"></p>
             <button type="submit" class="listbox-option w-full text-left text-error dark:text-error">
                 <span class="flex items-center gap-2">
                     <x-reicon name="logout" class="size-4 opacity-90" />
