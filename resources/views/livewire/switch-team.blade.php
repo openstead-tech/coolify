@@ -29,15 +29,11 @@
                 </button>
             @endforeach
             <div class="mt-1 border-t border-neutral-200 pt-1 dark:border-white/[0.08]">
-                <x-modal-input title="New Team">
-                    <x-slot:content>
-                        <button type="button" class="listbox-option w-full" @click="open = false">
-                            <x-reicon name="plus" class="size-3.5 shrink-0" />
-                            <span class="min-w-0 flex-1 text-left">New team</span>
-                        </button>
-                    </x-slot:content>
-                    <livewire:team.create :key="'team-switcher-create-expanded'" />
-                </x-modal-input>
+                <a href="{{ route('onboarding', ['step' => 'openstead-workspace', 'tab' => 'new-team']) }}"
+                    class="listbox-option w-full">
+                    <x-reicon name="plus" class="size-3.5 shrink-0" />
+                    <span class="min-w-0 flex-1 text-left">New team</span>
+                </a>
             </div>
         </div>
     </div>
@@ -74,15 +70,11 @@
                 </button>
             @endforeach
             <div class="mt-1 border-t border-neutral-200 pt-1 dark:border-white/[0.08]">
-                <x-modal-input title="New Team">
-                    <x-slot:content>
-                        <button type="button" class="listbox-option w-full" @click="teamOpen = false">
-                            <x-reicon name="plus" class="size-3.5 shrink-0" />
-                            <span class="min-w-0 flex-1 text-left">New team</span>
-                        </button>
-                    </x-slot:content>
-                    <livewire:team.create :key="'team-switcher-create-collapsed'" />
-                </x-modal-input>
+                <a href="{{ route('onboarding', ['step' => 'openstead-workspace', 'tab' => 'new-team']) }}"
+                    class="listbox-option w-full">
+                    <x-reicon name="plus" class="size-3.5 shrink-0" />
+                    <span class="min-w-0 flex-1 text-left">New team</span>
+                </a>
             </div>
         </div>
     </div>

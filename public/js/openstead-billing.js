@@ -10,9 +10,17 @@ const allowances = [
     ['buildMinutes', 'Monthly build minutes', ' min'],
     ['freeInstanceHours', 'Monthly Hobby runtime', ' hours'],
 ];
-const planDetails = [...allowances, ['seats', 'Seats', ''], ['logDays', 'Log retention', ' days']];
+const organizationLimits = [
+    ['workspaces', 'Workspace / team', ''],
+    ['projects', 'Projects', ''],
+    ['seats', 'Seats', ''],
+    ['environmentsPerProject', 'Environments per project', ''],
+    ['buildConcurrency', 'Concurrent application builds', ''],
+];
+const planDetails = [...organizationLimits, ...allowances, ['logDays', 'Log retention', ' days']];
+const usageLabels = { environmentsPerProject: 'Most environments in a project' };
 const format = (amount, unit) => typeof amount === 'number' && Number.isFinite(amount)
-    ? number.format(amount) + unit : '—';
+    ? number.format(amount) + unit : amount === null ? 'Unlimited' : '—';
 
 export function openBillingDestination(value, kind) {
     const url = new URL(value);
@@ -50,7 +58,7 @@ export function renderBilling(root, billing, pending, actions) {
         card.querySelector('[data-billing-current]').hidden = billing.plan !== id;
         card.querySelector('[data-billing-price]').textContent = plan.monthlyPrice === null
             ? 'Unavailable' : usd.format(Number(plan.monthlyPrice));
-        const rows = planDetails.filter(([key]) => typeof plan[key] === 'number').map(([key, label, unit]) => {
+        const rows = planDetails.filter(([key]) => Object.hasOwn(plan, key)).map(([key, label, unit]) => {
             const row = createElement('div', null, 'flex flex-wrap items-center justify-between gap-2 py-2 text-[12px]');
             row.append(createElement('dt', label, 'text-neutral-500 dark:text-fg-dim'), createElement('dd', format(plan[key], unit), 'font-medium'));
             return row;
@@ -64,9 +72,14 @@ export function renderBilling(root, billing, pending, actions) {
     portal.hidden = !billing.portalAvailable;
     portal.onclick = actions.portal;
 
+    const seats = select('seats');
+    seats.hidden = typeof billing.members !== 'number' || typeof billing.pendingInvitations !== 'number';
+    if (!seats.hidden) {
+        seats.textContent = `${number.format(billing.members)} workspace members · ${number.format(billing.pendingInvitations)} pending invitations`;
+    }
     select('usage').replaceChildren(table(['Resource', 'Used', 'Included'],
-        allowances.filter(([key]) => typeof billing.limits[key] === 'number')
-            .map(([key, label, unit]) => [label, format(billing.usage[key], unit), format(billing.limits[key], unit)])));
+        [...organizationLimits, ...allowances].filter(([key]) => Object.hasOwn(billing.limits, key))
+            .map(([key, label, unit]) => [usageLabels[key] ?? label, format(billing.usage[key], unit), format(billing.limits[key], unit)])));
     select('content').hidden = false;
     root.hidden = false;
 }

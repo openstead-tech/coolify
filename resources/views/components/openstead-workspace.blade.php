@@ -20,6 +20,18 @@
         <div data-workspace-panel class="flex min-w-0 flex-col gap-6">
             <x-openstead-team-settings />
         </div>
+    @elseif (request()->query('tab') === 'new-team')
+        <div data-workspace-panel hidden>
+            <form data-workspace-create-team>
+                <x-application.settings-section title="Team details"
+                    description="Your new workspace starts on Hobby with its own projects, usage, and seats.">
+                    <x-forms.input name="name" label="Team name" aria-label="Team name" maxlength="80" required />
+                    <x-slot:actions>
+                        <x-forms.button type="submit" isHighlighted>Create team</x-forms.button>
+                    </x-slot:actions>
+                </x-application.settings-section>
+            </form>
+        </div>
     @elseif (request()->query('tab') === 'billing')
         <div data-workspace-panel class="min-w-0">
             <x-openstead-team-billing />

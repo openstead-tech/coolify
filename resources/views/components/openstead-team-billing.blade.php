@@ -37,8 +37,9 @@
 
         <x-application.settings-section title="Included usage" aria-label="Included usage">
             <p class="text-xs text-neutral-500 dark:text-fg-dim">
-                Capacity is shared by this workspace’s apps and databases. Build minutes and Hobby runtime hours reset monthly (UTC).
+                Each workspace is a team with its own plan. Members and pending invitations use seats. Build minutes and Hobby runtime hours reset monthly (UTC).
             </p>
+            <p data-billing-seats class="text-xs text-neutral-500 dark:text-fg-dim" hidden></p>
             <div data-billing-usage></div>
         </x-application.settings-section>
     </div>

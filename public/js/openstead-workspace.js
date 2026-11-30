@@ -3,7 +3,7 @@ import { openBillingDestination, renderBilling } from "./openstead-billing.js";
 import { button, createElement, field, form, link, safeURL, table, urlFor, values } from "./openstead-ui.js";
 
 const labels = {
-    settings: "General", billing: "Billing", "workspace-danger": "Danger Zone", members: "Members", activity: "Audit log", usage: "Usage",
+    settings: "General", "new-team": "New Team", billing: "Billing", "workspace-danger": "Danger Zone", members: "Members", activity: "Audit log", usage: "Usage",
     analytics: "Analytics", security: "Security", github: "GitHub", "env-groups": "Shared Variables",
     notifications: "Notifications", templates: "Templates", blueprints: "Blueprints", storage: "Object Storage",
     webhooks: "Webhooks", observability: "Log & Metrics Drains", registry: "Registries",
@@ -678,10 +678,25 @@ function install(root) {
     }));
     async function load() {
         const section = sections.get(tab);
-        if (!section) throw new Error("This workspace page is unavailable.");
+        if (!section && tab !== "new-team") throw new Error("This workspace page is unavailable.");
         find("heading").textContent = labels[tab];
         document.title = labels[tab] + " | Openstead";
         status.textContent = "Loading…";
+        if (tab === "new-team") {
+            await request("/api/workspaces");
+            login.hidden = true;
+            panel.hidden = false;
+            status.textContent = "";
+            const form = find("create-team");
+            form.onsubmit = event => {
+                event.preventDefault();
+                void run(async () => {
+                    const { workspaceId } = await post("/api/workspaces", Object.fromEntries(new FormData(form)));
+                    location.assign(urlFor("/onboarding", { step: "openstead-workspace", tab: "billing", workspace: workspaceId }));
+                });
+            };
+            return;
+        }
         const params = { mode: "overview", strict: "1", ...(recordId.test(workspaceId) && { workspace: workspaceId }) };
         overview = await request(urlFor("/api/v1/console", params));
         workspace = overview.workspace;
