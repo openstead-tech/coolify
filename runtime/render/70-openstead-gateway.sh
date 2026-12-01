@@ -23,8 +23,8 @@ printf '%s\n' "$OPENSTEAD_RENDER_API" | grep -Eq '^[a-z0-9-]+(:[0-9]{1,5})$' || 
     exit 1
 }
 
-# The public TLS origin terminates at the tunnel. Native Laravel routes can
-# only be reached through the local allowlisted gateway.
+# Render terminates public TLS. Native Laravel routes can only be reached
+# through the local allowlisted gateway.
 sed -i 's/^listen 8080 default_server;/listen 127.0.0.1:8080 default_server;/; /^listen \[::\]:8080 default_server;/d' /etc/nginx/site-opts.d/http.conf
 sed 's/proxy_set_header X-Forwarded-Proto \$scheme;/proxy_set_header X-Forwarded-Proto https;\n    proxy_set_header X-Forwarded-Host \$host;/' \
     /etc/nginx/openstead-api.conf > /etc/nginx/conf.d/openstead-api.inc
@@ -41,6 +41,9 @@ server {
 server {
     listen 10000;
     server_name $preview_host;
+    location = /healthz {
+        proxy_pass http://openstead_shell/healthcheck;
+    }
     include /etc/nginx/conf.d/openstead-api.inc;
 }
 CONFIG
