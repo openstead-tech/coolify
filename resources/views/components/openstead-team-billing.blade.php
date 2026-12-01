@@ -11,6 +11,12 @@
             <p data-billing-sandbox class="text-xs text-neutral-500 dark:text-fg-dim" hidden>Stripe sandbox</p>
         </x-application.settings-section>
 
+        <x-application.settings-section title="Pro trial" data-billing-trial hidden>
+            <p data-billing-trial-status class="text-sm"></p>
+            <p data-billing-trial-usage class="text-sm text-neutral-500 dark:text-fg-dim"></p>
+            <x-forms.button type="button" data-billing-trial-unlock hidden>Unlock Full Trial</x-forms.button>
+        </x-application.settings-section>
+
         <x-application.settings-section title="Plans" aria-label="Plans">
             <div class="grid gap-4 sm:grid-cols-2">
                 @foreach (['hobby' => 'Hobby', 'pro' => 'Pro'] as $id => $name)

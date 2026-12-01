@@ -157,7 +157,7 @@ function install(root) {
         status.textContent = "Loading projects…";
         retry.hidden = true;
         login.hidden = true;
-        find("toolbar").hidden = find("actions").hidden = find("canvas").hidden = true;
+        find("toolbar").hidden = find("actions").hidden = find("canvas").hidden = find("trial").hidden = true;
         if (dialog.open) dialog.close();
         list.replaceChildren();
         try {
@@ -184,6 +184,21 @@ function install(root) {
             canvas.querySelector("a").href = canvasURL.toString();
             canvas.hidden = false;
             find("actions").hidden = overview.workspace.role === "viewer";
+            const importRepository = find("import");
+            importRepository.href = deploymentLink({ workspace: overview.selected, resource: "web", source: "github" });
+            importRepository.hidden = overview.projects.length > 0;
+            const trial = overview.workspace.entitlements?.trial;
+            if (trial?.active) {
+                find("trial-status").textContent = trial.status === "limited"
+                    ? "Limited Trial · Upgrade to keep Pro services online."
+                    : "Pro Trial · Upgrade to keep Pro services online.";
+                const billing = find("trial-billing");
+                billing.href = "/onboarding?" + new URLSearchParams({ step: "openstead-workspace",
+                    workspace: overview.selected, tab: "billing" });
+                billing.textContent = trial.status === "limited" ? "Unlock Full Trial" : "View trial";
+                billing.hidden = !["owner", "admin"].includes(overview.workspace.role);
+                find("trial").hidden = false;
+            }
             render();
             if (queryContext.get("create") === "project" && !find("actions").hidden) dialog.showModal();
         } catch (failure) {

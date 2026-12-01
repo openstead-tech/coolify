@@ -23,6 +23,8 @@ function install(root) {
     const continueButton = root.querySelector("[data-openstead-continue]");
     const field = name => create.elements.namedItem(name);
     const draft = create.querySelector('[value="save"]');
+    const deploy = create.querySelector('[value="deploy"]');
+    let workerOnline = false;
     const firstHeading = heading.textContent;
     let configuring = !hasSource;
     let overview;
@@ -64,6 +66,7 @@ function install(root) {
         document.querySelector("[data-openstead-project-link]").href = url.href;
     }
     function preferences() {
+        const newProject = field("project").value === "new";
         const project = overview?.projects.find(({ id }) => id === field("project").value);
         const environments = project?.environments.filter(env =>
             !env.protected || ["admin", "owner"].includes(overview.workspace.role)) ?? [];
@@ -71,7 +74,8 @@ function install(root) {
         const environment = field("environment");
         options(environment, environments, environment.value || (pinned ? requestedEnvironment : ""));
         field("project").disabled = pinned;
-        environment.disabled = pinned && environments.some(({ id }) => id === requestedEnvironment);
+        environment.disabled = newProject || (pinned && environments.some(({ id }) => id === requestedEnvironment));
+        environment.closest("label").hidden = newProject;
         if (overview?.selected) projectLink(overview.selected, project?.id);
         const source = field("sourceType")?.value;
         if (hasSource) {
@@ -106,7 +110,9 @@ function install(root) {
             continueButton.hidden = source === "github";
             root.querySelector("[data-openstead-branch]").hidden = source !== "github";
         }
-        draft.disabled = loading || !environments.length || (source === "github" && !github.source);
+        draft.disabled = loading || (!newProject && !environments.length) || (source === "github" && !github.source);
+        deploy.disabled = draft.disabled || !workerOnline;
+        deploy.hidden = !workerOnline;
     }
 
     function showSource() {
@@ -159,10 +165,6 @@ function install(root) {
             }
             if (overview.accessError) throw new Error(overview.accessError);
             projectLink(overview.selected, requestedProject);
-            if (!overview.projects.length) {
-                status.textContent = "Create a project before adding a resource.";
-                return;
-            }
             if (requestedProject && overview.selected === returnWorkspace && !overview.projects.some(({ id }) => id === requestedProject)) {
                 status.textContent = "This project is unavailable in the selected workspace.";
                 return;
@@ -173,7 +175,7 @@ function install(root) {
                 status.textContent = "This environment is unavailable for resource creation.";
                 return;
             }
-            options(field("project"), overview.projects, requestedProject);
+            options(field("project"), [...overview.projects, { id: "new", name: "Create a project" }], requestedProject);
             field("environment").replaceChildren();
             for (const link of document.querySelectorAll("[data-openstead-resource-link]")) {
                 const url = new URL(link.href);
@@ -190,8 +192,8 @@ function install(root) {
                 return;
             }
             const { capabilities } = await request("/api/v1/catalog");
-            status.textContent = capabilities.deployments && capabilities.workerOnline
-                ? "" : "You can create a resource while deployments are unavailable.";
+            workerOnline = capabilities.deployments && capabilities.workerOnline;
+            status.textContent = workerOnline ? "" : "Managed deployments are currently unavailable. You can save a draft.";
             const githubResult = overview.selected === returnWorkspace && returning.get("github");
             if (githubResult === "connected") status.textContent = [status.textContent, "GitHub connected."].filter(Boolean).join(" ");
             if (githubResult === "cancelled") status.textContent = [status.textContent, "GitHub connection cancelled."].filter(Boolean).join(" ");
@@ -270,6 +272,8 @@ function install(root) {
     create.addEventListener("submit", event => {
         event.preventDefault();
         if (!configuring || loading || draft.disabled) return;
+        const deployNow = event.submitter === deploy;
+        if (deployNow && !workerOnline) return;
         const form = Object.fromEntries(new FormData(create));
         const variables = Array.from(variableRows?.children ?? [], row => ({
             key: row.querySelector("[data-variable-key]").value,
@@ -278,7 +282,7 @@ function install(root) {
         if (form.sourceType === "github" && !github.source) return;
         const workspace = "/api/v1/workspaces/" + encodeURIComponent(overview.selected);
         const githubSource = form.sourceType === "github" ? github.source : null;
-        draft.disabled = true;
+        draft.disabled = deploy.disabled = true;
 
         async function save(collection, payload) {
             const requestPath = workspace + "/" + collection;
@@ -292,6 +296,7 @@ function install(root) {
             const name = form.name.trim();
             const projectId = field("project").value;
             const environmentId = field("environment").value;
+            const placement = projectId === "new" ? { newProjectName: name } : { projectId, environmentId };
             const configuration = { region: form.region };
             if (kind === "cron") configuration.schedule = form.schedule.trim();
             if (form.port) configuration.port = Number(form.port);
@@ -327,13 +332,15 @@ function install(root) {
                     Object.assign(configuration, { sourceType: "repository", ...source });
                 }
             }
-            const { service } = await save("services", {
-                projectId, environmentId, name, kind, configuration, variables, sourceArchiveToken, deploy: false,
+            const { service, deploymentId } = await save("services", {
+                ...placement, name, kind, configuration, variables, sourceArchiveToken, deploy: deployNow,
             });
             variableRows?.replaceChildren();
             requestKeys.clear();
             location.assign("/onboarding?" + new URLSearchParams({
                 step: "openstead-service", workspace: overview.selected, service: service.id,
+                ...(deployNow && { tab: "deployments" }),
+                ...(deploymentId && { deployment: deploymentId }),
             }));
         });
     });

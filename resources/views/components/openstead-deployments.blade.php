@@ -120,11 +120,6 @@
                     <button class="button button-highlighted" type="submit">Sign in to Openstead</button>
                 </form>
                 <form data-openstead-managed-create class="mt-4 space-y-4" hidden>
-                    <div class="grid gap-3 sm:grid-cols-3">
-                        <label data-openstead-workspace>Workspace<select class="input w-full" name="workspace" required></select></label>
-                        <label>Project<select class="input w-full" name="project" required></select></label>
-                        <label>Environment<select class="input w-full" name="environment" required></select></label>
-                    </div>
                     <div data-openstead-source class="space-y-4">
                         @if ($hasSource)
                             <fieldset class="space-y-2">
@@ -210,6 +205,12 @@
                         @endif
                         <details data-openstead-advanced class="space-y-3 rounded-lg border border-neutral-200 p-3 dark:border-white/10">
                             <summary class="cursor-pointer font-semibold">Advanced settings</summary>
+                            <div class="grid gap-3 sm:grid-cols-3">
+                                <label data-openstead-workspace>Workspace<select class="input w-full" name="workspace" required></select></label>
+                                <label>Project<select class="input w-full" name="project" required></select></label>
+                                <label>Environment<select class="input w-full" name="environment" required></select></label>
+                            </div>
+
                             <label class="block">Region<select class="input w-full" name="region" required></select></label>
                             @if ($hasSource)
                                 <label class="block" data-git-setting>Root directory<input class="input w-full" name="rootDirectory" placeholder="Repository root"></label>
@@ -225,7 +226,8 @@
                             @endif
                         </details>
                         <div class="flex flex-wrap gap-2">
-                            <button class="button button-highlighted" type="submit" name="intent" value="save">Create resource</button>
+                            <button class="button button-highlighted" type="submit" name="intent" value="deploy" hidden>Deploy</button>
+                            <button class="button" type="submit" name="intent" value="save">Save draft</button>
                         </div>
                     </div>
                 </form>

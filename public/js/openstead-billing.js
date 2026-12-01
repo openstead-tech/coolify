@@ -35,7 +35,8 @@ export function renderBilling(root, billing, pending, actions) {
     const select = key => root.querySelector('[data-billing-' + key + ']');
     if (billing.billingModel !== 'hobby_pro') throw new Error('Hobby and Pro billing is unavailable.');
     const paidUntil = billing.paidUntil && new Date(billing.paidUntil).toLocaleDateString();
-    let subscription = billing.plan === 'pro' ? 'Openstead Pro is active.' : 'You’re on Hobby.';
+    let subscription = billing.plan === 'pro' ? 'Openstead Pro is active.'
+        : billing.trial?.active ? 'Pro access through your signup trial.' : 'You’re on Hobby.';
     if (billing.legacyPaymentPending) {
         subscription += ' An earlier payment needs review before you can upgrade.';
     } else if (pending && billing.plan !== 'pro') {
@@ -50,6 +51,23 @@ export function renderBilling(root, billing, pending, actions) {
         subscription += ' Stripe checkout is currently unavailable.';
     }
     select('subscription').textContent = subscription;
+    const trial = billing.trial;
+    select('trial').hidden = !trial;
+    const unlock = select('trial-unlock');
+    unlock.hidden = !(trial?.status === 'limited' && actions.unlock);
+    unlock.onclick = actions.unlock ?? null;
+    if (trial) {
+        const descriptions = {
+            limited: 'Limited Trial. Connect your GitHub account to unlock private links and dedicated IPs.',
+            full: 'Full Trial. Upgrade to keep Pro services online after your trial.',
+            unverified: 'Verify your email to use your Pro trial.',
+            expired: 'Your Pro trial ended. Upgrade to run services that require Pro.',
+            exhausted: 'Your Pro trial credit is used up. Upgrade to run services that require Pro.',
+        };
+        select('trial-status').textContent = descriptions[trial.status] ?? '';
+        select('trial-usage').textContent = usd.format(Number(trial.used)) + ' of ' + usd.format(Number(trial.budget))
+            + ' in metered usage. Ends ' + new Date(trial.endsAt).toLocaleDateString() + ' or when your credit runs out.';
+    }
     select('sandbox').hidden = billing.mode !== 'sandbox';
 
     for (const id of ['hobby', 'pro']) {

@@ -16,10 +16,16 @@
                     :canvas-url="route('dashboard.canvas')" />
             </div>
             <div data-project-actions class="flex flex-wrap gap-2" hidden>
+                <a data-project-import class="button button-highlighted" hidden>Import repository</a>
                 <button data-project-new type="button" aria-haspopup="dialog" class="button button-highlighted">New project</button>
             </div>
         </div>
     </header>
+
+    <div data-project-trial class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-neutral-200 p-3 text-sm dark:border-white/10" hidden>
+        <p data-project-trial-status></p>
+        <a data-project-trial-billing class="button" hidden>View trial</a>
+    </div>
 
     <p data-project-status role="status" class="text-sm"></p>
     <p data-project-error role="alert" class="text-sm text-error" hidden></p>

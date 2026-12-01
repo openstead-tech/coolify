@@ -90,7 +90,30 @@ function install(root) {
             const { url } = await post(path + "/billing/" + kind, {});
             openBillingDestination(url, kind);
         });
-        renderBilling(section, summary, awaitingStripe, { checkout: open("checkout"), portal: open("portal") });
+        let unlock;
+        if (summary.trial?.status === "limited") {
+            const bootstrap = await request("/api/bootstrap");
+            if (bootstrap.providers.includes("github")) {
+                unlock = () => void run(async () => {
+                    const { csrfToken } = await request("/api/bootstrap");
+                    const redirect = document.createElement("form");
+                    redirect.method = "POST";
+                    redirect.action = "/openstead-api/api/auth/browser/v1/auth/provider/redirect";
+                    const callback = new URL("/auth/callback", location.origin);
+                    callback.searchParams.set("next", href("billing"));
+                    for (const [name, value] of Object.entries({
+                        provider: "github", process: "connect", callback_url: callback.href, csrfmiddlewaretoken: csrfToken,
+                    })) {
+                        const input = document.createElement("input");
+                        Object.assign(input, { type: "hidden", name, value });
+                        redirect.append(input);
+                    }
+                    document.body.append(redirect);
+                    redirect.submit();
+                });
+            }
+        }
+        renderBilling(section, summary, awaitingStripe, { checkout: open("checkout"), portal: open("portal"), unlock });
         if (awaitingStripe) {
             billingChecksRemaining--;
             setTimeout(() => {
