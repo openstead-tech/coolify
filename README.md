@@ -67,7 +67,7 @@ Run the gateway check after deploying the shell and gateway together. Loopback H
 V3_ORIGIN=http://localhost:18000 node scripts/check-v3-release.mjs --gateway-only
 ```
 
-For the full check, use an HTTPS dashboard at a `v3-staging.` hostname and a staging database, registry, worker, and deployment host. Prepare a disposable workspace named `V3 staging release check` and a repository-backed web service named `v3-release-check-<suffix>` with automatic deployments off. Both immutable commits must be reachable from the configured branch. Keep the first commit serving a unique text marker at `/`. Make the second build successfully and exit nonzero at runtime. Attach an HTTPS custom hostname starting with `v3-release-check.`.
+For the full check, use the HTTPS Render pilot or a `v3-staging.` dashboard with a staging database, registry, worker, and deployment host. Prepare a disposable workspace named `V3 staging release check` and a repository-backed web service named `v3-release-check-<suffix>` with automatic deployments off. Both immutable commits must be reachable from the configured branch. Keep the first commit serving a unique text marker at `/`. Make the second build successfully and exit nonzero at runtime. Attach an HTTPS custom hostname starting with `v3-release-check.`.
 
 Set `V3_ORIGIN`, `V3_WORKSPACE_ID`, `V3_SERVICE_ID`, `V3_GOOD_SHA`, `V3_BROKEN_SHA`, `V3_CUSTOM_HOST` and `V3_BODY_MARKER` in the release job. Supply `V3_STAGING_TOKEN`, a short-lived workspace write token, through a secret. Run `node scripts/check-v3-release.mjs`.
 

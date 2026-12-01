@@ -6,8 +6,9 @@ const origin = new URL(process.env.V3_ORIGIN);
 assert.equal(origin.href, origin.origin + '/', 'V3_ORIGIN must be an origin');
 const gatewayOnly = process.argv.includes('--gateway-only');
 const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(origin.hostname);
+const renderPilot = ['openstead-v3-web.onrender.com', 'v3.dashboard.openstead.tech'].includes(origin.hostname);
 assert.ok(origin.protocol === 'https:' || (gatewayOnly && loopback), 'Use HTTPS for a staging release check');
-if (!gatewayOnly) assert.match(origin.hostname, /^v3-staging\./, 'Use the isolated v3-staging dashboard origin');
+if (!gatewayOnly) assert.ok(renderPilot || /^v3-staging\./.test(origin.hostname), 'Use an isolated V3 staging dashboard origin');
 
 function get(url, options = {}) {
     return fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(10000), ...options });
