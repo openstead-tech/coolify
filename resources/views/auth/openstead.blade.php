@@ -1,3 +1,4 @@
+@php($renderPreview = config('openstead.preview_only') && request()->getHost() === config('openstead.preview_fallback_host'))
 @php($mode = request()->query('mode') ?? match (request()->path()) {
     'register' => 'register',
     'forgot-password' => 'forgot',
@@ -5,15 +6,18 @@
     'two-factor-challenge' => 'mfa',
     default => 'login',
 })
+@if ($renderPreview)
+    @php($mode = $mode === 'confirm-code' ? 'confirm-code' : 'email-code')
+@endif
 <x-layout-simple>
     <x-auth.shell title="Openstead" description="Sign in to manage your projects and services.">
         <script type="module" src="{{ asset('js/openstead-auth.js') }}"></script>
         <div data-openstead-auth data-mode="{{ $mode }}" class="flex flex-col gap-4">
             <p role="alert" data-auth-error class="text-sm text-error" hidden></p>
             <p role="status" data-auth-status class="text-sm" hidden></p>
-            @if (in_array($mode, ['login', 'register', 'forgot', 'reset', 'mfa', 'verify', 'complete-signup'], true))
+            @if (in_array($mode, ['login', 'register', 'forgot', 'reset', 'mfa', 'verify', 'complete-signup', 'email-code', 'confirm-code'], true))
                 <form method="post" data-auth-form class="flex flex-col gap-4">
-                    @if (in_array($mode, ['login', 'register', 'forgot', 'complete-signup'], true))
+                    @if (in_array($mode, ['login', 'register', 'forgot', 'complete-signup', 'email-code'], true))
                         <x-forms.input name="email" type="email" label="Email" aria-label="Email" autocomplete="username" required autofocus />
                     @endif
                     @if (in_array($mode, ['login', 'register', 'reset'], true))
@@ -23,6 +27,11 @@
                     @if ($mode === 'mfa')
                         <x-forms.input name="code" label="Authenticator or recovery code" aria-label="Authenticator or recovery code"
                             autocomplete="one-time-code" required />
+                    @endif
+                    @if ($mode === 'confirm-code')
+                        <p class="text-sm">Enter the sign-in code sent to your invited email address.</p>
+                        <x-forms.input name="code" label="Sign-in code" aria-label="Sign-in code"
+                            autocomplete="one-time-code" required autofocus />
                     @endif
                     @if ($mode === 'login')
                         <div class="flex justify-end"><a href="/forgot-password" class="auth-text-link">Forgot password?</a></div>
@@ -37,6 +46,8 @@
                             'reset' => 'Set new password',
                             'mfa' => 'Verify sign-in',
                             'verify' => 'Verify email',
+                            'email-code' => 'Email me a sign-in code',
+                            'confirm-code' => 'Verify sign-in code',
                             default => 'Sign in',
                         } }}
                     </x-forms.button>
@@ -62,7 +73,9 @@
             @endif
         </div>
         <x-slot:footer>
-            @if ($mode === 'login')
+            @if ($mode === 'email-code')
+                <span>Openstead V3 is invite-only.</span>
+            @elseif ($mode === 'login')
                 <span>New to Openstead?</span>
                 <a href="/register" class="auth-text-link">Create an account</a>
             @else

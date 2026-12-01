@@ -6,8 +6,9 @@ const endpoints = {
     login: '/auth/login', register: '/auth/signup', forgot: '/auth/password/request',
     reset: '/auth/password/reset', mfa: '/auth/2fa/authenticate',
     verify: '/auth/email/verify', 'complete-signup': '/auth/provider/signup',
+    'email-code': '/auth/code/request', 'confirm-code': '/auth/code/confirm',
 };
-const pendingModes = { mfa_authenticate: 'mfa', verify_email: 'verify', provider_signup: 'complete-signup' };
+const pendingModes = { mfa_authenticate: 'mfa', verify_email: 'verify', provider_signup: 'complete-signup', login_by_code: 'confirm-code' };
 const href = (path, params = {}) => path + '?' + new URLSearchParams(params);
 
 function destination(params) {

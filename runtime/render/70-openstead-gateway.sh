@@ -14,6 +14,11 @@ printf '%s\n' "$preview_host" | grep -Eq '^v3[.]dashboard[.]openstead[.]tech$' |
     echo 'Set OPENSTEAD_PUBLIC_ORIGIN to https://v3.dashboard.openstead.tech.' >&2
     exit 1
 }
+fallback_host=${OPENSTEAD_PREVIEW_FALLBACK_HOST:-}
+case "$fallback_host" in
+    ''|openstead-v3-web.onrender.com) ;;
+    *) echo 'Invalid Render preview hostname.' >&2; exit 1 ;;
+esac
 printf '%s\n' "$OPENSTEAD_RENDER_API" | grep -Eq '^[a-z0-9-]+(:[0-9]{1,5})$' || {
     echo 'Use the private Render service hostname and port for OPENSTEAD_RENDER_API.' >&2
     exit 1
@@ -40,7 +45,7 @@ server {
 }
 server {
     listen 10000;
-    server_name $preview_host;
+    server_name $preview_host $fallback_host;
     location = /healthz {
         proxy_pass http://openstead_shell/healthcheck;
     }
