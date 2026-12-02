@@ -45,7 +45,7 @@
     {/if}
   </div>
   {#if mobile && (projects.length > 1 || environments.length > 1)}
-    <div class="grid min-w-0 auto-cols-fr grid-flow-col gap-2">
+    <div class="grid min-w-0 auto-cols-fr grid-flow-col gap-2 sm:landscape:w-80">
       {#if projects.length > 1}
         <select class={touchSelect} aria-label="Filter by project" value={value(projects, filter.project)}
           onchange={e => onfilter({ project: e.currentTarget.value, environment: '' })}>

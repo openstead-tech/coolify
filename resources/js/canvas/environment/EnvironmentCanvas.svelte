@@ -276,7 +276,7 @@
       alignFloatingBar();
     } else {
       bar.className = mobile
-        ? 'grid shrink-0 gap-2 rounded-lg border border-neutral-200 bg-white p-2 dark:border-white/[0.08] dark:bg-panel'
+        ? 'grid shrink-0 gap-2 rounded-lg border border-neutral-200 bg-white p-2 sm:landscape:grid-flow-col sm:landscape:grid-cols-[minmax(0,1fr)_auto] dark:border-white/[0.08] dark:bg-panel'
         : 'flex shrink-0 flex-wrap items-center gap-3 rounded-lg border border-neutral-200 bg-white px-3 py-2.5 dark:border-white/[0.08] dark:bg-panel';
       barSlot.append(bar);
       panelTop = '';
@@ -1139,7 +1139,7 @@
     <!-- Bottom: the dashboard's recent deployments on the left, the zoom controls in the center.
          On desktop, an open side panel shifts the center to the free area. -->
     <div class="pointer-events-none absolute left-3 right-3 z-20 grid items-end gap-2 *:pointer-events-auto {mobile
-      ? 'bottom-[max(0.75rem,env(safe-area-inset-bottom))] justify-items-center'
+      ? 'bottom-[max(0.75rem,env(safe-area-inset-bottom))] justify-items-center sm:landscape:justify-items-end'
       : 'bottom-3 grid-cols-[1fr_auto_1fr]'} {panelNode || panelLink ? 'lg:pr-[20.5rem]' : ''}" data-ec-dock>
       <div class="justify-self-start">
         {#if graph?.deployments?.length}
