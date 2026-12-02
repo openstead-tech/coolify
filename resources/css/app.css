@@ -7306,3 +7306,15 @@ html.dark .project-card-stats-dot {
 .nav-context-menu [data-page-only] {
     display: none !important;
 }
+
+/* Keep fast loads from flashing a placeholder. Content appears as soon as it is ready. */
+@media (prefers-reduced-motion: no-preference) {
+    .openstead-loading {
+        animation: openstead-reveal-loading 150ms ease-out 140ms both;
+    }
+}
+
+@keyframes openstead-reveal-loading {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}

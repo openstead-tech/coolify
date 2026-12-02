@@ -1,5 +1,5 @@
 @assets
-    <script type="module" src="{{ asset('js/openstead-workspace.js') }}"></script>
+    <script type="module" src="{{ asset('js/openstead-workspace.js').'?v='.substr(sha1_file(public_path('js/openstead-workspace.js')), 0, 12) }}"></script>
 @endassets
 <section data-openstead-workspace-console wire:ignore class="application-settings-workspace w-full space-y-4">
     <header class="flex flex-wrap items-center justify-between gap-3">
@@ -41,6 +41,8 @@
             <x-openstead-team-danger-zone />
         </div>
     @else
+        <x-skeleton.form data-workspace-loading class="openstead-loading rounded-xl border border-neutral-200 bg-white p-4 dark:border-white/10 dark:bg-panel"
+            :fields="2" label="Loading workspace" />
         <x-application.settings-section title="" class="min-w-0">
             <div data-workspace-panel class="min-w-0 space-y-4"></div>
         </x-application.settings-section>

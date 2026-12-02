@@ -61,6 +61,8 @@ function install(root) {
                 error.hidden = false;
             }
         } finally {
+            const placeholder = find("loading");
+            if (placeholder) placeholder.hidden = true;
             panel.inert = login.inert = false;
             root.removeAttribute("aria-busy");
             busy = false;
@@ -720,7 +722,8 @@ function install(root) {
         if (!section && tab !== "new-team") throw new Error("This workspace page is unavailable.");
         find("heading").textContent = labels[tab];
         document.title = labels[tab] + " | Openstead";
-        status.textContent = "Loading…";
+        const placeholder = find("loading");
+        if (placeholder) placeholder.hidden = false;
         if (tab === "new-team") {
             await request("/api/workspaces");
             login.hidden = true;

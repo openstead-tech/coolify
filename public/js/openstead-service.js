@@ -35,6 +35,7 @@ function install(root) {
 
     const panel = select("panel");
     const status = select("status");
+    const placeholder = select("loading");
     const errors = select("error");
     const signIn = select("login");
     const query = new URLSearchParams(location.search);
@@ -704,10 +705,12 @@ function install(root) {
 
     async function load() {
         if (!recordId.test(workspaceId) || !recordId.test(serviceId)) {
+            placeholder.hidden = true;
             status.textContent = "Choose a service from Projects.";
             return;
         }
-        status.textContent = "Loading service…";
+        status.textContent = "";
+        placeholder.hidden = false;
         try {
             const [overview, details, { capabilities }] = await Promise.all([
                 request(urlFor("/api/v1/console", { mode: "overview", strict: "1", workspace: workspaceId })),
@@ -795,6 +798,8 @@ function install(root) {
             status.textContent = error.status === 401 ? "Sign in to continue." : "";
             if (error.status === 401) signIn.hidden = false;
             else throw error;
+        } finally {
+            placeholder.hidden = true;
         }
     }
 

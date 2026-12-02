@@ -1,4 +1,14 @@
-<p x-cloak x-show="loading && !ready" role="status">Loading…</p>
+<div x-cloak x-show="loading && !ready && !needsLogin" class="openstead-loading space-y-5" role="status">
+    <span class="sr-only">Loading project</span>
+    <x-skeleton class="h-7 w-36 max-w-full" />
+    <div aria-hidden="true" class="flex flex-wrap items-center gap-2">
+        <x-skeleton class="h-9 w-28" />
+        <x-skeleton class="h-9 w-24" />
+    </div>
+    <div aria-hidden="true" class="overflow-hidden rounded-xl border border-neutral-200 bg-white dark:border-white/10 dark:bg-panel">
+        <x-skeleton.table :rows="3" flush />
+    </div>
+</div>
 <p x-cloak x-show="notice" x-text="notice" role="status"></p>
 <p x-cloak x-show="error" x-text="error" role="alert" class="text-sm text-error"></p>
 <form x-cloak x-show="needsLogin" x-on:submit.prevent="signIn($el)" class="max-w-sm space-y-3">

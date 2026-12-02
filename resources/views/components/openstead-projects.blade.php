@@ -69,5 +69,17 @@
             <x-reicon name="layers" class="size-4" />
         </span>
     </template>
+    <div data-project-loading class="openstead-loading grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4" role="status">
+        <span class="sr-only">Loading projects</span>
+        @for ($index = 0; $index < 3; $index++)
+            <div aria-hidden="true" class="flex min-h-24 flex-col justify-between gap-3 rounded-xl border border-neutral-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-panel">
+                <div class="flex items-center gap-3">
+                    <x-skeleton class="size-8 shrink-0 rounded-lg" />
+                    <x-skeleton class="h-3.5 w-2/5" />
+                </div>
+                <x-skeleton class="h-2.5 w-1/4" />
+            </div>
+        @endfor
+    </div>
     <div data-project-list class="space-y-6"></div>
 </section>

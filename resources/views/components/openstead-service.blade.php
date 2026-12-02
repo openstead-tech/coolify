@@ -11,7 +11,7 @@
     ];
 @endphp
 @assets
-    <script type="module" src="{{ asset('js/openstead-service.js') }}"></script>
+    <script type="module" src="{{ asset('js/openstead-service.js').'?v='.substr(sha1_file(public_path('js/openstead-service.js')), 0, 12) }}"></script>
     @if (request()->query('tab') === 'terminal')
         @vite('resources/js/openstead-terminal.js')
     @endif
@@ -62,6 +62,16 @@
         </div>
     </div>
     <p data-resource-status role="status" class="text-sm"></p>
+    <div data-resource-loading class="openstead-loading space-y-4" role="status">
+        <span class="sr-only">Loading service</span>
+        <div aria-hidden="true" class="space-y-4 rounded-xl border border-neutral-200 bg-white p-4 dark:border-white/10 dark:bg-panel">
+            <x-skeleton class="h-4 w-32" />
+            <div class="grid gap-3 md:grid-cols-2">
+                <x-skeleton class="h-9 w-full" />
+                <x-skeleton class="h-9 w-full" />
+            </div>
+        </div>
+    </div>
     <p data-resource-error role="alert" class="text-sm text-error" hidden></p>
     <form data-resource-login class="max-w-sm space-y-3" hidden>
         <label class="block">Openstead email<input name="email" class="input w-full" type="email" autocomplete="username" required></label>

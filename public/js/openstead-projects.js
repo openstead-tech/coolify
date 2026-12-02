@@ -123,7 +123,9 @@ function install(root) {
 
     async function load(id = requestedWorkspace) {
         requestedWorkspace = id;
-        status.textContent = "Loading projects…";
+        status.textContent = "";
+        const placeholder = find("loading");
+        placeholder.hidden = false;
         retry.hidden = true;
         login.hidden = true;
         find("toolbar").hidden = find("actions").hidden = find("canvas").hidden = find("trial").hidden = true;
@@ -178,6 +180,8 @@ function install(root) {
                 retry.hidden = false;
                 throw failure;
             }
+        } finally {
+            placeholder.hidden = true;
         }
     }
 
