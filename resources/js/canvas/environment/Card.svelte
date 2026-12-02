@@ -5,7 +5,7 @@
   import NodeIcon from './NodeIcon.svelte';
   import StatusDot from './StatusDot.svelte';
 
-  let { node, position, selected, dropTarget, movable, port, linkCount, zoneNames, serverDown = false, statusText = false, onpress, onconnect, onselect, onhover } = $props();
+  let { node, position, selected, dropTarget, movable, port, linkCount, zoneNames, serverDown = false, statusText = false, mobile = false, onpress, onconnect, onselect, onhover } = $props();
   let card;
   let portDot = $state();
   // Same as the deploy canvas drop target: accent border and a soft 4px ring.
@@ -41,7 +41,7 @@
   data-ec-card
   data-id={node.id}
   data-ec-open={node.link || undefined}
-  title={node.link ? 'Double-click to open' : undefined}
+  title={mobile ? 'Tap for details' : node.link ? 'Double-click to open' : undefined}
   role="button"
   tabindex="0"
   aria-label={isSource(node)

@@ -243,9 +243,9 @@ export const groupKey = (nodes, zoneId) => {
  * top-left, and `shift`: environment canvas position = server view position - shift. When `zones` is given,
  * it gets per zone id the zone's top-left (the place that zone.position saves).
  */
-export function layoutServerView(graph, groups = null, { compact = false, zones = null } = {}) {
+export function layoutServerView(graph, groups = null, { compact = false, stacked = false, zones = null } = {}) {
   const out = {};
-  const laid = zoneGroups(graph).map(zone => ({ zone, ...layoutServerZone(zone, graph.links || [], compact) }));
+  const laid = zoneGroups(graph).map(zone => ({ zone, ...layoutServerZone(zone, graph.links || [], compact, stacked) }));
   // Saved zones first, so the stacked zones can keep clear of them.
   const taken = [];
   const put = (l, origin) => {
@@ -274,20 +274,30 @@ export function layoutServerView(graph, groups = null, { compact = false, zones 
   return out;
 }
 
+function layoutStack(nodes) {
+  let y = 0;
+  const positions = {};
+  for (const node of [...nodes].sort(byTypeAndName)) {
+    positions[node.id] = { x: 0, y };
+    y += estimateNodeHeight(node) + ROW_GAP;
+  }
+  return { positions, width: CARD_WIDTH, height: y - ROW_GAP };
+}
+
 /** One zone of the server view laid out at the origin (see layoutServerView). */
-function layoutServerZone(zone, links, compact) {
+function layoutServerZone(zone, links, compact, stacked) {
   const out = {};
   const groups = {};
   const inner = { x: 0, y: zoneHeader(zone.zone) + ZONE_PADDING };
   const blocks = contextGroups(zone.nodes).map(([, nodes]) => {
     const saved = nodes.filter(n => isPoint(n.saved));
-    const block = layoutBlock(nodes, links);
+    const block = stacked ? layoutStack(nodes) : layoutBlock(nodes, links);
     return {
       key: groupKey(nodes, zone.id),
       nodes,
       block,
       size: { w: block.width + GROUP_PADDING * 2, h: GROUP_HEADER + GROUP_PADDING * 2 + block.height },
-      at: saved.length ? { x: Math.min(...saved.map(n => Number(n.saved.x))), y: Math.min(...saved.map(n => Number(n.saved.y))) } : null,
+      at: !stacked && saved.length ? { x: Math.min(...saved.map(n => Number(n.saved.x))), y: Math.min(...saved.map(n => Number(n.saved.y))) } : null,
     };
   });
   // Empty environments (placeholder cards only) go next to the other groups after these are placed.
@@ -304,6 +314,16 @@ function layoutServerZone(zone, links, compact) {
     if (key) groups[key] = { x: left, y: top, inner, shift };
     return top + size.h;
   };
+  if (stacked) {
+    let bottom = inner.y;
+    for (const block of blocks) bottom = place(block, inner.x, bottom) + GROUP_GAP;
+    return {
+      positions: out,
+      groups,
+      width: Math.max(0, ...blocks.map(block => block.size.w)),
+      height: bottom - (blocks.length ? GROUP_GAP : 0) + ZONE_PADDING,
+    };
+  }
   const taken = [];
   const inside = b => b.x >= inner.x && b.y >= inner.y;
   let bottom = inner.y;
@@ -585,14 +605,14 @@ const FIT_PAD = 48;
  * `readable`: never below READABLE_ZOOM; content that does not fit then starts at its top-left,
  * so the cards can be read and the user scrolls to the rest.
  */
-export function fitView(bounds, area, readable = false) {
+export function fitView(bounds, area, readable = false, padding = FIT_PAD) {
   const w = bounds.maxX - bounds.minX;
   const h = bounds.maxY - bounds.minY;
-  const room = { w: area.width - FIT_PAD * 2, h: area.height - FIT_PAD * 2 };
+  const room = { w: area.width - padding * 2, h: area.height - padding * 2 };
   const whole = Math.min(room.w / w, room.h / h);
   const z = Math.min(1.1, Math.max(readable ? READABLE_ZOOM : MIN_ZOOM, whole));
-  const x = w * z <= room.w ? area.left + (area.width - w * z) / 2 : area.left + FIT_PAD;
-  const y = h * z <= room.h ? area.top + (area.height - h * z) / 2 : area.top + FIT_PAD;
+  const x = w * z <= room.w ? area.left + (area.width - w * z) / 2 : area.left + padding;
+  const y = h * z <= room.h ? area.top + (area.height - h * z) / 2 : area.top + padding;
   return { z, x: x - bounds.minX * z, y: y - bounds.minY * z };
 }
 

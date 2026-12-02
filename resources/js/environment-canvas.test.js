@@ -285,6 +285,22 @@ test('groups: production, staging, and development come before the other environ
 
 const envNode = (id, type, zone, environment, extra = {}) => srv(id, type, `Shop / ${environment}`, { zone, project: { uuid: 'p' }, environment: { uuid: environment }, ...extra });
 
+test('stacked server view keeps projects and environments readable in a single column', () => {
+  const app = envNode('app', 'application', 's1', 'prod', { urls: ['https://app.test'], saved: { x: 500, y: 500 } });
+  const db = envNode('db', 'database', 's1', 'prod');
+  const staging = envNode('staging', 'application', 's1', 'staging');
+  const other = envNode('other', 'application', 's2', 'prod');
+  const g = graph([other, staging, db, app], { links: [{ source: app.id, target: db.id }] });
+  const positions = layoutServerView(g, null, { stacked: true });
+  assert.equal(new Set(Object.values(positions).map(p => p.x)).size, 1);
+  assert.equal(positions.db.y, positions.app.y + estimateNodeHeight(app) + ROW_GAP);
+  assert.equal(linkPath({ ...positions.app, width: CARD_WIDTH, height: estimateNodeHeight(app) },
+    { ...positions.db, width: CARD_WIDTH, height: estimateNodeHeight(db) }).from.x, positions.app.x + CARD_WIDTH / 2);
+  const [first, second] = zoneBoxes(g, positions, {});
+  assert.ok(positions.staging.y > positions.db.y);
+  assert.ok(first.y + first.height < second.y);
+});
+
 test('server view: cards link only to cards of the same environment', () => {
   const g = {
     layout: 'server',

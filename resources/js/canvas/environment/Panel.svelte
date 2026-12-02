@@ -7,7 +7,7 @@
   import NodeIcon from './NodeIcon.svelte';
   import StatusDot from './StatusDot.svelte';
 
-  let { graph, node, link, connectView, text, canEdit, top, nodeById, zoneNames, onselect, onclose, oncreate, onremove, onlabel, ondelete } = $props();
+  let { graph, node, link, connectView, text, canEdit, top, managed = false, mobile = false, nodeById, zoneNames, onselect, onclose, oncreate, onremove, onlabel, ondelete } = $props();
 
   // Requests in flight, per link or card id: their buttons stay disabled until the request ends.
   let busy = $state({});
@@ -72,17 +72,19 @@
 {/snippet}
 
 {#snippet shell(title, iconSource, body, footer)}
-  <aside class="absolute top-3 right-3 bottom-3 z-20 flex w-80 max-w-[calc(100%-1.5rem)] flex-col overflow-hidden rounded-lg border border-neutral-200 bg-white shadow-lg dark:border-white/[0.08] dark:bg-panel" style:top={top || null} data-ec-panel>
+  <aside class="absolute flex flex-col overflow-hidden rounded-lg border border-neutral-200 bg-white shadow-lg dark:border-white/[0.08] dark:bg-panel {mobile
+    ? 'z-[25] inset-x-1 bottom-[max(0.25rem,env(safe-area-inset-bottom))] max-h-[80%]'
+    : 'z-20 top-3 right-3 bottom-3 w-80 max-w-[calc(100%-1.5rem)]'}" style:top={mobile ? null : top || null} aria-label={title} data-ec-panel>
     <div class="flex items-center gap-2.5 px-4 py-3">
       <div class="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-neutral-200 bg-neutral-50 text-neutral-500 dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-fg-dim">
         {#if typeof iconSource === 'string'}<Icon name={iconSource} class="size-4" />{:else}<NodeIcon node={iconSource} />{/if}
       </div>
       <h2 class="min-w-0 flex-1 truncate text-[14px]! leading-5! font-semibold! text-black dark:text-fg">{title}</h2>
-      <button type="button" class="flex size-7 items-center justify-center rounded-md text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-black dark:text-fg-dim dark:hover:bg-white/[0.07] dark:hover:text-fg" title="Close" aria-label="Close panel" onclick={onclose}>
+      <button type="button" class="flex shrink-0 {mobile ? 'size-11' : 'size-7'} items-center justify-center rounded-md text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-black dark:text-fg-dim dark:hover:bg-white/[0.07] dark:hover:text-fg" title="Close" aria-label="Close panel" onclick={onclose}>
         <Icon name="x" />
       </button>
     </div>
-    <div class="min-h-0 flex-1 overflow-y-auto">{@render body()}</div>
+    <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain">{@render body()}</div>
     {#if footer}<div class="border-t border-neutral-100 p-4 dark:border-white/[0.06]">{@render footer()}</div>{/if}
   </aside>
 {/snippet}
@@ -95,7 +97,7 @@
 {/snippet}
 
 {#snippet openButton(n, cls, label)}
-  <a class="button {cls} w-full" href={n.link}>{label}</a>
+  <a class="button {cls} w-full {mobile ? 'min-h-11' : ''}" href={n.link}>{label}</a>
 {/snippet}
 
 {#snippet removeButton(l)}
@@ -231,7 +233,14 @@
       {@render section(node.urls.length === 1 ? 'URL' : 'URLs', urls)}
     {/if}
     {#snippet serverList()}<p class="text-[12px]">{servers.length ? servers.join(', ') : NO_SERVER}</p>{/snippet}
-    {@render section(servers.length > 1 ? 'Servers' : 'Server', serverList)}
+    {#if managed}
+      {#snippet placement()}
+        <p class="text-[12px]">{node.project?.name || 'Unassigned'}{node.environment ? ` / ${node.environment.name}` : ''}</p>
+      {/snippet}
+      {@render section('Project', placement)}
+    {:else}
+      {@render section(servers.length > 1 ? 'Servers' : 'Server', serverList)}
+    {/if}
     {#if node.children?.length}
       {#snippet containers()}
         <ul class="flex flex-col">

@@ -84,7 +84,9 @@
   let toastMessage = $state.raw(null);
   let zoom = $state(1);
   let panelTop = $state('');
-  let showNotice = $state(noticeOpen());
+  let showNotice = $state(!managed && noticeOpen());
+  const desktop = window.matchMedia('(min-width: 1024px)');
+  let mobile = $state(managed && !desktop.matches);
 
   // Plain bookkeeping (not rendered).
   let view = { x: 40, y: 40, z: 1 };
@@ -104,8 +106,8 @@
   const timers = { save: 0, refresh: 0, toast: 0, view: 0 };
   // Zoom and pan are kept per team and page, so a reload opens the canvas where it was.
   const viewKey = `coolify-canvas-view:${ds.canvasScope || ds.team || ''}:${window.location.pathname}`;
-  let restoredView = readView(viewKey);
-  if (restoredView) view = restoredView;
+  const viewStorageKey = () => mobile ? `${viewKey}:mobile` : viewKey;
+  let restoredView = null;
 
   let rootEl;
   let bodyEl;
@@ -214,7 +216,6 @@
   }
 
   // ── Toolbar placement ──
-  const desktop = window.matchMedia('(min-width: 1024px)');
   // Floating nav on desktop: a separate panel in the top bar row, centered over the canvas,
   // so the top bar keeps only the brand and breadcrumb.
   const topbar = document.querySelector('.app-topbar');
@@ -274,7 +275,9 @@
       rootEl.querySelector('[data-canvas-controls]').append(bar);
       alignFloatingBar();
     } else {
-      bar.className = 'flex shrink-0 flex-wrap items-center gap-3 rounded-lg border border-neutral-200 bg-white px-3 py-2.5 dark:border-white/[0.08] dark:bg-panel';
+      bar.className = mobile
+        ? 'grid shrink-0 gap-2 rounded-lg border border-neutral-200 bg-white p-2 dark:border-white/[0.08] dark:bg-panel'
+        : 'flex shrink-0 flex-wrap items-center gap-3 rounded-lg border border-neutral-200 bg-white px-3 py-2.5 dark:border-white/[0.08] dark:bg-panel';
       barSlot.append(bar);
       panelTop = '';
     }
@@ -285,17 +288,38 @@
     // The toolbar can live outside the canvas root (top bar slot), so remove it here.
     return { destroy: () => node.remove() };
   }
+  function changeLayout() {
+    saveView();
+    mobile = managed && !desktop.matches;
+    placeBar();
+    if (!managed) return;
+    restoreView();
+    fitted = false;
+    if (full) applyGraph(full);
+    pz.apply();
+  }
   function watchToolbar() {
     placeBar();
-    desktop.addEventListener('change', placeBar);
+    desktop.addEventListener('change', changeLayout);
     window.addEventListener('resize', alignFloatingBar);
     const navStyleObserver = new MutationObserver(placeBar);
     navStyleObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-nav-style'] });
     // Sidebar collapse, breadcrumb changes and toolbar content change the sizes.
-    const resizeObserver = new ResizeObserver(alignFloatingBar);
+    let previousWidth = bodyEl.clientWidth;
+    let previousMobile = mobile;
+    const resizeObserver = new ResizeObserver(() => {
+      alignFloatingBar();
+      const width = bodyEl.clientWidth;
+      if (mobile && previousMobile && fitted && previousWidth && width && width !== previousWidth) {
+        view.x += (width - previousWidth) / 2;
+        pz.apply();
+      }
+      previousWidth = width;
+      previousMobile = mobile;
+    });
     for (const el of [bodyEl, bar, topbar].filter(Boolean)) resizeObserver.observe(el);
     return () => {
-      desktop.removeEventListener('change', placeBar);
+      desktop.removeEventListener('change', changeLayout);
       window.removeEventListener('resize', alignFloatingBar);
       navStyleObserver.disconnect();
       resizeObserver.disconnect();
@@ -323,16 +347,32 @@
         clearTimeout(timers.view);
         timers.view = setTimeout(saveView, 300);
       },
-      canPan: e => !e.target.closest('[data-ec-card],[data-ec-zone-header],[data-ec-zone-drag],[data-ec-group-header],[data-ec-label],[data-ec-link],a,button,input'),
-      onPanEnd: moved => {
-        if (!moved) closePanel();
+      canPan: e => isTouchPan(e)
+        ? !e.target.closest('[data-ec-label],[data-ec-link],a[href],button,input')
+        : !e.target.closest('[data-ec-card],[data-ec-zone-header],[data-ec-zone-drag],[data-ec-group-header],[data-ec-label],[data-ec-link],a,button,input'),
+      onPanEnd: (moved, e) => {
+        if (moved) return;
+        const id = isTouchPan(e) && e.target.closest('[data-ec-card]')?.dataset.id;
+        if (id && nodeById(id)) select({ kind: 'node', id });
+        else closePanel();
       },
     });
   }
+  const isTouchPan = e => mobile && e.pointerType === 'touch';
+
+  function restoreView() {
+    restoredView = readView(viewStorageKey());
+    if (restoredView) {
+      view = { ...restoredView, x: restoredView.x + (mobile ? viewport.clientWidth / 2 : 0) };
+    }
+  }
+
   function saveView() {
     clearTimeout(timers.view);
     try {
-      localStorage.setItem(viewKey, JSON.stringify(view));
+      // A phone can reopen the canvas in either orientation.
+      const saved = mobile ? { ...view, x: view.x - viewport.clientWidth / 2 } : view;
+      localStorage.setItem(viewStorageKey(), JSON.stringify(saved));
     } catch {
       // Storage full or blocked: the canvas fits to the screen next time.
     }
@@ -353,7 +393,19 @@
       maxX: Math.max(...all.map(b => b.x + b.width)),
       maxY: Math.max(...all.map(b => b.y + b.height)),
     };
-    view = fitView(bounds, { left: inset.left, top: inset.top, width: r.width - inset.left, height: r.height - inset.top }, readable);
+    const area = {
+      left: inset.left,
+      top: inset.top,
+      width: r.width - inset.left,
+      height: r.height - inset.top - (mobile ? 60 : 0),
+    };
+    if (mobile && readable) {
+      const width = bounds.maxX - bounds.minX;
+      const z = Math.min(1, (r.width - 16) / width);
+      view = { z, x: (r.width - width * z) / 2 - bounds.minX * z, y: 12 - bounds.minY * z };
+    } else {
+      view = fitView(bounds, area, readable, mobile ? 12 : undefined);
+    }
     pz.apply();
   }
 
@@ -483,6 +535,7 @@
   }
 
   function startCardDrag(id, card, e) {
+    if (isTouchPan(e)) return;
     if (e.button !== 0 || e.target.closest('a,button,input,[data-ec-port]')) return;
     e.stopPropagation();
     const start = { cx: e.clientX, cy: e.clientY, ...positions[id] };
@@ -687,6 +740,7 @@
   // another element. Two presses at the same point open the page of the first one.
   let lastOpen = null;
   function openOnDoubleClick(e) {
+    if (isTouchPan(e)) return;
     const own = e.button !== 0 || e.target.closest('a,button,input,[data-ec-port]');
     const again = !own && lastOpen && e.timeStamp - lastOpen.at < DOUBLE_CLICK_MS
       && Math.hypot(e.clientX - lastOpen.x, e.clientY - lastOpen.y) < 6;
@@ -768,7 +822,7 @@
     const shown = groupByUse(filterGraph(next, filter));
     groupMeta = {};
     zoneOrigins = {};
-    positions = shown.layout === 'server' ? layoutServerView(shown, groupMeta, { zones: zoneOrigins }) : layoutGraph(shown);
+    positions = shown.layout === 'server' ? layoutServerView(shown, groupMeta, { zones: zoneOrigins, stacked: mobile }) : layoutGraph(shown);
     graph = shown;
     error = null;
     if (hover && !nodeById(hover)) hover = null;
@@ -893,6 +947,7 @@
     }, USAGE_POLL_MS);
     cleanups.push(() => clearInterval(usagePoll));
 
+    restoreView();
     pz.apply();
     load({ quiet: true });
 
@@ -922,6 +977,7 @@
   <!-- The toolbar's place above the canvas; use:dock moves it into the top bar when there is room. -->
   <div bind:this={barSlot} class="contents">
     <Toolbar
+      {mobile}
       viewOnly={!!graph && !canEdit}
       {viewOnlyTitle}
       {filter}
@@ -1034,6 +1090,7 @@
                 zoneNames={zoneNames(node)}
                 serverDown={downZones.has(node.zone)}
                 statusText={graph?.layout === 'server'}
+                {mobile}
                 onpress={(e, card) => startCardDrag(node.id, card, e)}
                 onconnect={(e, port) => startConnect(node.id, port, e)}
                 onselect={() => select({ kind: 'node', id: node.id })}
@@ -1081,13 +1138,15 @@
 
     <!-- Bottom: the dashboard's recent deployments on the left, the zoom controls in the center.
          On desktop, an open side panel shifts the center to the free area. -->
-    <div class="pointer-events-none absolute bottom-3 left-3 right-3 z-20 grid grid-cols-[1fr_auto_1fr] items-end gap-2 *:pointer-events-auto {panelNode || panelLink ? 'lg:pr-[20.5rem]' : ''}" data-ec-dock>
+    <div class="pointer-events-none absolute left-3 right-3 z-20 grid items-end gap-2 *:pointer-events-auto {mobile
+      ? 'bottom-[max(0.75rem,env(safe-area-inset-bottom))] justify-items-center'
+      : 'bottom-3 grid-cols-[1fr_auto_1fr]'} {panelNode || panelLink ? 'lg:pr-[20.5rem]' : ''}" data-ec-dock>
       <div class="justify-self-start">
         {#if graph?.deployments?.length}
           <Deployments deployments={graph.deployments} {nodeById} onshow={showNode} />
         {/if}
       </div>
-      <CanvasControls inline {zoom} {loading} onzoom={z => pz.zoomTo(z)} onfit={() => fit()} onrefresh={() => load()} />
+      <CanvasControls inline {mobile} {zoom} {loading} onzoom={z => pz.zoomTo(z)} onfit={() => fit()} onrefresh={() => load()} />
     </div>
 
     {#if graph && (panelNode || panelLink)}
@@ -1100,6 +1159,8 @@
           {text}
           {canEdit}
           top={panelTop}
+          {managed}
+          {mobile}
           {nodeById}
           {zoneNames}
           onselect={select}

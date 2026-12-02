@@ -157,14 +157,17 @@ export function panZoom({ root, viewport, world, zoomLabel, getView, onChange, c
   const touches = new Map();
   const pinchFingers = new Set();
   let pinch = null;
+  let touchGesture = false;
   const pinchState = () => {
     const [a, b] = [...touches.values()];
     return { cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, d: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)) };
   };
   viewport.addEventListener('pointerdown', e => {
     if (e.pointerType !== 'touch') return;
+    if (!touches.size) touchGesture = false;
     touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (touches.size !== 2) return;
+    touchGesture = true;
     for (const id of touches.keys()) pinchFingers.add(id);
     const start = pinchState();
     pinch = { ...start, z: getView().z, ...toWorld(start.cx, start.cy) };
@@ -219,19 +222,21 @@ export function panZoom({ root, viewport, world, zoomLabel, getView, onChange, c
     }
     viewport.classList.add('panning');
     const move = ev => {
+      if (ev.pointerId !== e.pointerId) return;
       if (!moved && Math.hypot(ev.clientX - start.cx, ev.clientY - start.cy) < 4) return;
       moved = true;
       view.x = start.x + ev.clientX - start.cx;
       view.y = start.y + ev.clientY - start.cy;
       apply();
     };
-    const up = () => {
+    const up = ev => {
+      if (ev.pointerId !== e.pointerId) return;
       viewport.classList.remove('panning');
       viewport.removeEventListener('pointermove', move);
       viewport.removeEventListener('pointerup', up);
       viewport.removeEventListener('pointercancel', up);
       if (middle) panned = moved;
-      else onPanEnd?.(moved);
+      else if (ev.type === 'pointerup' && !(e.pointerType === 'touch' && touchGesture)) onPanEnd?.(moved, e);
     };
     viewport.addEventListener('pointermove', move);
     viewport.addEventListener('pointerup', up);
