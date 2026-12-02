@@ -83,7 +83,7 @@
                                     </div>
                                 </div>
                             </td>
-                            <td class="break-words whitespace-normal! px-3 py-3 text-xs text-neutral-600 dark:text-fg-dim sm:px-4" x-text="service.type"></td>
+                            <td class="break-words whitespace-normal! px-2! py-3 text-xs text-neutral-600 dark:text-fg-dim sm:px-4!" x-text="service.type"></td>
                             <td class="px-3 py-3 sm:px-4">
                                 <x-status-badge dynamic size="sm" class="whitespace-normal!">
                                     <span class="size-1.5 shrink-0 rounded-full" :class="service.tone" aria-hidden="true"></span>
