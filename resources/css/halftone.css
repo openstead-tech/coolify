@@ -7,6 +7,7 @@
     --backdrop-secondary-wash: 14%;
     --backdrop-dot: 0.85px;
     --backdrop-grid: 7px;
+    --backdrop-base-dot: 19%;
     --backdrop-dot-opacity: 0.18;
     --backdrop-a: 98% 0%;
     --backdrop-b: 10% 95%;
@@ -23,11 +24,14 @@
     pointer-events: none;
 }
 
+/* The first layer repeats over the entire page. Masks affect only the accent texture. */
 [data-openstead-backdrop]::before {
     content: "";
-    background:
+    background-image:
+        radial-gradient(circle, color-mix(in oklab, var(--backdrop-ink) var(--backdrop-base-dot), transparent) var(--backdrop-dot), transparent calc(var(--backdrop-dot) + 0.45px)),
         radial-gradient(ellipse 88% 64% at var(--backdrop-a), color-mix(in oklab, var(--backdrop-warm) var(--backdrop-wash), transparent), transparent 72%),
         radial-gradient(ellipse 64% 70% at var(--backdrop-b), color-mix(in oklab, var(--backdrop-cool) var(--backdrop-secondary-wash), transparent), transparent 76%);
+    background-size: var(--backdrop-grid) var(--backdrop-grid), 100% 100%, 100% 100%;
 }
 
 [data-openstead-backdrop]::after {
@@ -40,11 +44,14 @@
 
 .dark [data-openstead-backdrop] {
     --backdrop-ink: #e7cee7;
+    --backdrop-base-dot: 15%;
     --backdrop-wash: 15%;
     --backdrop-secondary-wash: 10%;
 }
 
 [data-openstead-backdrop="auth"] {
+    --backdrop-grid: 6px;
+    --backdrop-ink: #755f86;
     --backdrop-warm: #bba3df;
     --backdrop-cool: #e5b68f;
     --backdrop-wash: 32%;
@@ -53,6 +60,9 @@
 }
 
 [data-openstead-backdrop="dashboard"] {
+    --backdrop-grid: 8px;
+    --backdrop-dot: 1px;
+    --backdrop-ink: #725982;
     --backdrop-warm: #d8a7bd;
     --backdrop-cool: #8e99cb;
     --backdrop-a: 96% 0%;
@@ -144,7 +154,8 @@
     --backdrop-cool: #92a7d4;
     --backdrop-a: 6% 2%;
     --backdrop-b: 89% 94%;
-    --backdrop-dot-opacity: 0.14;
+    --backdrop-grid: 10px;
+    --backdrop-dot-opacity: 0.10;
     --backdrop-mask: radial-gradient(ellipse 48% 62% at 100% 100%, #000 8%, transparent 100%);
 }
 
