@@ -3,7 +3,7 @@
     <script type="module" src="{{ asset('js/openstead-projects.js') }}"></script>
 @endassets
 
-<section data-openstead-projects wire:ignore class="min-w-0 space-y-4" aria-labelledby="openstead-projects-title">
+<section data-openstead-projects wire:ignore class="min-w-0 space-y-5" aria-labelledby="openstead-projects-title">
     <header class="flex flex-wrap items-center justify-between gap-3">
         @if ($dashboard)
             <h2 id="openstead-projects-title" class="text-lg font-semibold"><a href="{{ route('project.index') }}">Projects</a></h2>
@@ -37,9 +37,16 @@
         <button class="button button-highlighted" type="submit">Sign in to Openstead</button>
     </form>
 
-    <div data-project-toolbar class="flex flex-wrap items-end gap-3" hidden>
-        <label class="block">Workspace<select data-project-workspace class="input"></select></label>
-        <label class="block">Search projects and services<input data-project-search class="input" type="search"></label>
+    <div data-project-toolbar class="flex flex-wrap items-center gap-3" hidden>
+        <label data-project-workspace-field>
+            <span class="sr-only">Workspace</span>
+            <select data-project-workspace class="input min-w-40"></select>
+        </label>
+        <label class="relative w-full sm:max-w-xs">
+            <span class="sr-only">Search projects and services</span>
+            <x-reicon name="search" class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-neutral-400" />
+            <input data-project-search class="input w-full pl-9!" type="search" placeholder="Search projects and services">
+        </label>
     </div>
 
     <dialog data-project-dialog aria-labelledby="new-project-title" class="m-auto w-[min(36rem,calc(100%_-_2rem))] rounded-xl border border-neutral-200 bg-white p-5 text-black shadow-xl backdrop:bg-black/40 dark:border-white/10 dark:bg-panel dark:text-fg">
@@ -60,5 +67,10 @@
         </form>
     </dialog>
 
-    <div data-project-list class="space-y-3"></div>
+    <template data-project-card-icon>
+        <span class="grid size-8 shrink-0 place-items-center rounded-lg border border-neutral-200 bg-neutral-50 text-neutral-500 dark:border-white/10 dark:bg-white/5 dark:text-fg-dim">
+            <x-reicon name="layers" class="size-4" />
+        </span>
+    </template>
+    <div data-project-list class="space-y-6"></div>
 </section>

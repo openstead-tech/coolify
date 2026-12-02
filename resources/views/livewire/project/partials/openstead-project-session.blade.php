@@ -27,7 +27,29 @@
             environment: null,
             projectHref: '',
             environmentHref: '',
-            settingsHref: '',
+            canManageProject: false,
+            projectSettingsHref: '',
+            environmentSettingsHref: '',
+            canvasHref: '',
+            environments: [],
+            resources: [],
+            search: '',
+            sortColumn: 'name',
+            sortAscending: true,
+            selectSort(column) {
+                this.sortAscending = this.sortColumn !== column || !this.sortAscending;
+                this.sortColumn = column;
+            },
+            ariaSort(column) {
+                return this.sortColumn === column ? (this.sortAscending ? 'ascending' : 'descending') : 'none';
+            },
+            get visibleResources() {
+                const query = this.search.trim().toLowerCase();
+                const column = this.sortColumn;
+                const direction = this.sortAscending ? 1 : -1;
+                return this.resources.filter(item => [item.name, item.type, item.status].some(value => value.toLowerCase().includes(query)))
+                    .sort((a, b) => direction * a[column].localeCompare(b[column]) || a.name.localeCompare(b.name));
+            },
             addResourceHref: '',
             sharedVariablesHref: '',
         };

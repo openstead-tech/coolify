@@ -55,6 +55,15 @@
     opacity: 0.15;
 }
 
+.app-main:has([data-openstead-projects], [data-openstead-project-detail])::before {
+    opacity: 0.05;
+}
+
+.app-main.openstead-dashboard-backdrop:has([data-openstead-projects])::after {
+    height: min(22rem, 42vh);
+    opacity: 0.10;
+}
+
 @media (max-width: 640px) {
     .auth-shell::before {
         background-position: 30% bottom;

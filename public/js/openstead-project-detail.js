@@ -13,10 +13,6 @@ export function initializeProjectPage(page, scope) {
     const environmentId = params.get('environment');
     const workspaceId = params.get('workspace');
     const viewingEnvironment = scope === 'environment';
-    const storedView = localStorage.getItem(`openstead.${scope}.view`);
-    const requestedView = params.get('view');
-    const initialView = requestedView === 'list' ? 'table' : requestedView ?? storedView;
-    if (['table', 'grid'].includes(initialView)) page.viewMode = initialView;
     page.editing = params.get('settings') === scope;
     let workspacePath;
     let projectsHref;
@@ -64,69 +60,66 @@ export function initializeProjectPage(page, scope) {
         const environments = [...project.environments].sort(sortEnvironments);
         if (unassigned.length) environments.push({ id: 'unassigned', name: 'No environment' });
 
-        const environment = viewingEnvironment ? environments.find(item => item.id === environmentId) : null;
-        if (viewingEnvironment && !environment) throw new Error('This environment is unavailable in this project.');
+        const environment = environmentId
+            ? environments.find(item => item.id === environmentId)
+            : environments[0];
+        if (environmentId && !environment) throw new Error('This environment is unavailable in this project.');
         const admin = ['owner', 'admin'].includes(data.workspace.role);
         const writable = data.workspace.role !== 'viewer';
-        const canEditEnvironment = item => writable && item.id !== 'unassigned' && (!item.protected || admin);
+        const canEditEnvironment = item => item && writable && item.id !== 'unassigned' && (!item.protected || admin);
         page.project = project;
-        page.environment = environment;
+        page.environment = environment ?? null;
         page.projectHref = projectURL();
         page.environmentHref = environment ? projectURL({ environment: environment.id }) : '';
-        page.canEdit = environment ? canEditEnvironment(environment) : writable;
-        page.canDelete = environment ? canEditEnvironment(environment) : admin;
-        page.settingsHref = projectURL({
-            ...(environment && { environment: environment.id }), settings: scope,
-        });
-        page.addResourceHref = environment && page.canEdit ? newResource(environment.id) : '';
-        page.sharedVariablesHref = urlFor('/onboarding', {
-            step: 'openstead-workspace', tab: 'env-groups', workspace,
-            ...(recordId.test(environmentId) && { environment: environmentId }),
-        });
-
-        if (environment) {
-            const environmentServices = byEnvironment.get(environment.id) ?? unassigned;
-            const typeLabels = new Map(data.catalog.serviceTypes.map(({ id, name }) => [id, name]));
-            page.resources = environmentServices.map(service => ({
-                uuid: service.id,
+        page.canEdit = viewingEnvironment ? Boolean(canEditEnvironment(environment)) : writable;
+        page.canDelete = viewingEnvironment ? page.canEdit : admin;
+        page.canManageProject = writable;
+        page.projectSettingsHref = writable ? projectURL({ settings: 'project' }) : '';
+        page.environmentSettingsHref = canEditEnvironment(environment)
+            ? projectURL({ environment: environment.id, settings: 'environment' }) : '';
+        page.addResourceHref = canEditEnvironment(environment) ? newResource(environment.id) : '';
+        page.sharedVariablesHref = environment && recordId.test(environment.id) ? urlFor('/onboarding', {
+            step: 'openstead-workspace', tab: 'env-groups', workspace, environment: environment.id,
+        }) : '';
+        page.environments = environments.map(({ id, name }) => ({
+            id, name, href: projectURL({ environment: id }),
+        }));
+        const typeLabels = new Map(data.catalog.serviceTypes.map(({ id, name }) => [id, name]));
+        page.resources = (environment ? byEnvironment.get(environment.id) ?? unassigned : []).map(service => {
+            const status = service.displayStatus || service.status || 'draft';
+            const statusLabel = status.replaceAll('_', ' ');
+            return {
+                id: service.id,
                 name: service.name,
-                description: service.configuration?.description ?? '',
-                hrefLink: urlFor('/onboarding', { step: 'openstead-service', workspace, service: service.id }),
-                type: service.kind,
+                href: urlFor('/onboarding', { step: 'openstead-service', workspace, service: service.id }),
                 logo: resourceLogos[service.kind] ? '/svgs/resources/' + resourceLogos[service.kind] + '.svg' : '',
-                typeLabel: typeLabels.get(service.kind) ?? service.kind,
-                status: service.displayStatus === 'live' ? 'running' : service.displayStatus,
-                fqdn: safeURL(service.url),
-                destination: { server: { name: 'Openstead Managed' } },
-                tags: [],
-            }));
-        } else {
-            page.environments = environments.map(item => ({
-                uuid: item.id,
-                name: item.name,
-                resourceCount: (byEnvironment.get(item.id) ?? unassigned).length,
-                href: projectURL({ environment: item.id }),
-                addResourceHref: canEditEnvironment(item) ? newResource(item.id) : '',
-                settingsHref: canEditEnvironment(item) ? projectURL({ environment: item.id, settings: 'environment' }) : '',
-            }));
-        }
-        const canvasHref = urlFor('/dashboard/canvas', {
-            ...projectParams, from: 'projects', ...(recordId.test(environmentId) && { environment: environmentId }),
+                type: typeLabels.get(service.kind) ?? service.kind,
+                status: statusLabel,
+                tone: ['ready', 'live', 'running'].includes(status) ? 'bg-emerald-500'
+                    : ['failed', 'unhealthy', 'unavailable'].includes(status) ? 'bg-red-500'
+                        : ['needs_attention', 'suspended', 'deploying', 'building', 'queued'].includes(status)
+                            ? 'bg-warning' : 'bg-neutral-400',
+                domain: safeURL(service.url),
+            };
         });
-        for (const link of page.$el.querySelectorAll('[data-openstead-project-canvas] a')) link.href = canvasHref;
+        page.canvasHref = urlFor('/dashboard/canvas', {
+            ...projectParams, from: 'projects',
+            ...(environment && recordId.test(environment.id) && { environment: environment.id }),
+        });
         window.dispatchEvent(new CustomEvent('openstead-project-ready', { detail: {
+            indexHref: projectsHref,
             project: {
                 id: project.id, name: project.name, href: page.projectHref,
                 items: data.projects.map(({ id, name }) => ({ id, name, href: urlFor('/projects', { workspace, project: id }) })),
             },
-            environment: environment ? {
+            environment: environmentId && environment ? {
                 id: environment.id, name: environment.name, href: page.environmentHref,
                 items: environments.map(({ id, name }) => ({ id, name, href: projectURL({ environment: id }) })),
             } : null,
         } }));
         page.needsLogin = false;
         page.ready = true;
-        document.title = `${(environment ?? project).name} | Openstead`;
+        document.title = `${viewingEnvironment && environment ? environment.name + ' · ' : ''}${project.name} | Openstead`;
     }
 
     const recordPath = () => workspacePath + (viewingEnvironment
@@ -140,7 +133,7 @@ export function initializeProjectPage(page, scope) {
     }, form);
 
     page.createEnvironment = form => {
-        if (page.loading || !page.canEdit) return;
+        if (page.loading || !page.canManageProject) return;
         return run(async () => {
             const { name } = Object.fromEntries(new FormData(form));
             await post(workspacePath + '/environments', { name, projectId });

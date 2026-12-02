@@ -18,8 +18,12 @@
         data-view-only="Service connections are managed in Openstead settings."
         data-canvas-scope="{{ $scope['workspace'] ?? 'default' }}" class="relative min-h-0 flex-1" wire:ignore>
         <div data-ec-views class="flex items-center gap-2">
-            <x-canvas-view-toggle on-canvas :views="['list' => ['List view', 'unordered-list']]"
-                :list-url="$list" :canvas-url="route('dashboard.canvas', $scope)" />
+            @if (isset($scope['project']))
+                <x-openstead-project-views on-canvas :services-url="$list" />
+            @else
+                <x-canvas-view-toggle on-canvas :views="['list' => ['List view', 'unordered-list']]"
+                    :list-url="$list" :canvas-url="route('dashboard.canvas', $scope)" />
+            @endif
         </div>
     </div>
 </div>

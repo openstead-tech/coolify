@@ -134,6 +134,8 @@
     @if ($managedProject)
         <template x-if="managedCrumbs">
             <div class="contents">
+                <span aria-hidden="true" class="hidden shrink-0 px-0.5 text-neutral-300 sm:inline dark:text-fg-faint">/</span>
+                <a :href="managedCrumbs.indexHref" class="hidden h-8 shrink-0 items-center rounded-md px-2 font-semibold text-neutral-600 hover:bg-neutral-100 sm:flex dark:text-fg-dim dark:hover:bg-white/5">Projects</a>
                 <x-breadcrumb-switcher title="Projects" client="managedCrumbs.project" />
                 <template x-if="managedCrumbs.environment">
                     <div class="contents">

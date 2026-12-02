@@ -1,6 +1,13 @@
 import { post, recordId, request } from "./openstead-api.js";
 
-const panelClass = "rounded-xl border border-neutral-200 dark:border-white/10";
+const cardClass = "group flex min-h-24 min-w-0 flex-col justify-between gap-3 rounded-xl border border-neutral-200 bg-white p-4 shadow-sm transition-colors hover:border-accent focus-visible:outline-2 focus-visible:outline-accent dark:border-white/10 dark:bg-panel dark:hover:border-accent";
+const attentionStates = new Set(["failed", "suspended", "needs_attention", "unavailable", "unhealthy", "degraded"]);
+const serviceStatus = service => service.displayStatus || service.status || "draft";
+const serviceCount = count => count + (count === 1 ? " service" : " services");
+
+function serviceURL(workspace, service) {
+    return "/onboarding?" + new URLSearchParams({ step: "openstead-service", workspace, service });
+}
 
 function element(tag, text, className) {
     const node = document.createElement(tag);
@@ -60,96 +67,56 @@ function install(root) {
     let busy = false;
     let createAttempt;
 
-    function serviceRows(services) {
-        const rows = element("ul", "", "overflow-hidden rounded-xl border border-neutral-200 bg-white dark:border-white/10 dark:bg-white/[0.05]");
-        for (const service of services) {
-            const row = element("li", "", "group relative flex min-h-14 flex-wrap items-center justify-between gap-2 border-b border-neutral-200 px-4 py-2.5 last:border-b-0 hover:bg-neutral-50 dark:border-white/[0.07] dark:hover:bg-white/[0.025]");
-            const params = new URLSearchParams({ step: "openstead-service", workspace: overview.selected, service: service.id });
-            const path = "/onboarding?" + params;
-            const info = element("div", "", "min-w-0");
-            const type = overview.catalog.serviceTypes.find(({ id }) => id === service.kind)?.name ?? service.kind;
-            const state = (service.displayStatus || service.status).replaceAll("_", " ");
-            const resourceLink = link("", path, "absolute inset-0 rounded-lg");
-            resourceLink.setAttribute("aria-label", "Open " + service.name);
-            row.append(resourceLink);
-            info.append(element("p", service.name, "truncate text-[13px] font-semibold text-black group-hover:underline dark:text-fg"),
-                element("p", type, "text-[11px] text-neutral-500 dark:text-fg-faint"));
-            const meta = element("div", "", "flex min-w-0 flex-wrap items-center gap-3 text-xs");
-            const status = element("span", "", "inline-flex items-center gap-1.5");
-            status.append(element("span", "", "size-1.5 rounded-full " +
-                (["ready", "live"].includes(state) ? "bg-emerald-500" : state === "failed" ? "bg-red-500" : "bg-neutral-400")),
-                element("span", state, "capitalize"));
-            meta.append(status);
-            const url = httpLink(service.url);
-            if (url) {
-                const domain = link(new URL(url).host, url, "relative z-10 truncate text-neutral-500 hover:underline dark:text-fg-dim");
-                domain.target = "_blank";
-                domain.rel = "noopener noreferrer";
-                meta.append(domain);
-            }
-            row.append(info, meta);
-            rows.append(row);
-        }
-        return rows;
-    }
-
-    function groupBody(group, services) {
-        const body = element("div", "", "space-y-3 border-t border-neutral-200 px-4 py-3 dark:border-white/10");
-        const environments = group.project?.environments ?? [];
-        const byEnvironment = new Map(environments.map(({ id }) => [id, []]));
-        const withoutEnvironment = [];
-        for (const service of services) {
-            (byEnvironment.get(service.environmentId) ?? withoutEnvironment).push(service);
-        }
-        for (const env of environments) {
-            const entries = byEnvironment.get(env.id);
-            const header = element("header", "", "flex flex-wrap items-center justify-between gap-2");
-            header.append(element("h3", env.name, "text-sm font-semibold"));
-            if (overview.workspace.role !== "viewer" && (!env.protected || ["owner", "admin"].includes(overview.workspace.role))) {
-                header.append(link("New Resource", deploymentLink({
-                    workspace: overview.selected, project: group.project.id, environment: env.id,
-                }), "button button-highlighted"));
-            }
-            body.append(header, entries.length ? serviceRows(entries)
-                : element("p", "No resources yet.", "text-sm text-neutral-500"));
-        }
-        if (withoutEnvironment.length) {
-            if (group.project) body.append(element("h3", "No environment", "text-sm font-semibold"));
-            body.append(serviceRows(withoutEnvironment));
-        }
-        if (!services.length && !environments.length) body.append(element("p", "No resources yet.", "text-sm text-neutral-500"));
-        return body;
-    }
-
     function render() {
-        const openGroups = new Set([...list.querySelectorAll("details[open]")].map(node => node.dataset.group));
-        list.replaceChildren();
         const query = search.value.trim().toLowerCase();
         const { groups, unassigned } = groupProjects(overview.projects, overview.services);
-        if (unassigned.length) groups.push({ project: null, services: unassigned });
-        for (const group of groups) {
-            const project = group.project;
-            const id = project?.id ?? "unassigned";
-            const name = project?.name ?? "Unassigned services";
-            const matchesGroup = name.toLowerCase().includes(query);
-            const services = matchesGroup ? group.services : group.services.filter(service =>
-                service.name.toLowerCase().includes(query));
-            if (!matchesGroup && !services.length) continue;
+        const cards = element("ul", "", "grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4");
+        const icon = find("card-icon").content.firstElementChild;
+        for (const { project, services } of groups) {
+            const matchesProject = [project.name, project.description].some(value => value?.toLowerCase().includes(query));
+            const matchesService = services.filter(service => service.name.toLowerCase().includes(query));
+            if (query && !matchesProject && !matchesService.length) continue;
 
-            const detail = element("details", "", panelClass);
-            detail.dataset.group = id;
-            detail.open = !!query || openGroups.has(id) || !project;
-            const summary = element("summary", "", "cursor-pointer px-4 py-3 font-semibold");
-            summary.append(element("span", name), element("span",
-                `${services.length} ${services.length === 1 ? "service" : "services"}`,
-                "ml-2 text-sm font-normal text-neutral-500 dark:text-fg-dim"));
-            const body = groupBody(group, services);
-            if (project) body.prepend(link("Open project", projectURL(id)));
-            if (project?.description) body.prepend(element("p", project.description, "text-sm text-neutral-500"));
-            detail.append(summary, body);
-            list.append(detail);
+            const item = element("li", "", "min-w-0");
+            const card = link("", projectURL(project.id), cardClass);
+            const heading = element("div", "", "flex min-w-0 items-center gap-3");
+            const title = element("h3", project.name, "min-w-0 truncate text-sm! font-semibold! text-black group-hover:underline dark:text-fg");
+            heading.append(icon.cloneNode(true), title);
+            const meta = element("div", "", "flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-neutral-500 dark:text-fg-dim");
+            meta.append(element("span", serviceCount(services.length)));
+            const attention = services.filter(service => attentionStates.has(serviceStatus(service))).length;
+            if (attention) meta.append(element("span", attention === 1 ? "1 needs attention" : attention + " need attention", "font-medium text-amber-700 dark:text-amber-300"));
+            card.append(heading);
+            if (query && !matchesProject) {
+                card.append(element("p", matchesService.map(service => service.name).join(", "),
+                    "truncate text-xs text-neutral-500 dark:text-fg-dim"));
+            }
+            card.append(meta);
+            item.append(card);
+            cards.append(item);
         }
-        if (!list.children.length) list.append(element("p", query ? "No matching projects or services." : "No projects or services yet.", "py-3 text-sm"));
+        list.replaceChildren();
+        if (cards.children.length) list.append(cards);
+        const matchingUnassigned = unassigned.filter(service => service.name.toLowerCase().includes(query));
+        if (matchingUnassigned.length) {
+            const section = element("section", "", "space-y-2");
+            section.append(element("h3", "Unassigned services", "text-sm! font-semibold!"));
+            const rows = element("ul", "", "divide-y divide-neutral-200 rounded-xl border border-neutral-200 bg-white dark:divide-white/10 dark:border-white/10 dark:bg-panel");
+            for (const service of matchingUnassigned) {
+                const item = element("li");
+                const row = link("", serviceURL(overview.selected, service.id), "flex min-w-0 items-center justify-between gap-3 rounded-lg px-4 py-2.5 text-sm hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-accent dark:hover:bg-white/5");
+                const kind = overview.catalog.serviceTypes.find(({ id }) => id === service.kind)?.name ?? service.kind;
+                const meta = element("span", kind, "text-right text-xs text-neutral-500 dark:text-fg-dim");
+                const url = httpLink(service.url);
+                if (url) meta.append(element("span", new URL(url).host, "block break-all"));
+                row.append(element("span", service.name, "truncate font-medium"), meta);
+                item.append(row);
+                rows.append(item);
+            }
+            section.append(rows);
+            list.append(section);
+        }
+        if (!list.children.length) list.append(element("p", query ? "No matching projects or services." : "No projects or services yet.", "py-3 text-sm text-neutral-500 dark:text-fg-dim"));
     }
 
     async function load(id = requestedWorkspace) {
@@ -167,6 +134,7 @@ function install(root) {
             workspace.replaceChildren(...overview.workspaces.map(item => new Option(item.name, item.id)));
             workspace.value = overview.selected;
             find("toolbar").hidden = !overview.workspaces.length;
+            find("workspace-field").hidden = overview.workspaces.length < 2;
             search.disabled = !overview.workspace || !!overview.accessError;
             const title = root.querySelector("#openstead-projects-title a");
             if (title && overview.selected) title.href = "/projects?" + new URLSearchParams({ workspace: overview.selected });
