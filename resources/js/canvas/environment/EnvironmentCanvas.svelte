@@ -915,7 +915,7 @@
 <!-- Same look as the deploy canvas: a rounded top bar box on the backdrop. -->
 <div
   bind:this={rootEl}
-  class="absolute inset-0 z-0 flex flex-col gap-2 overflow-hidden bg-neutral-50 p-2 text-[13px] text-neutral-700 dark:bg-app dark:text-fg-dim"
+  class="absolute inset-0 z-0 flex flex-col gap-2 overflow-hidden p-2 text-[13px] text-neutral-700 dark:text-fg-dim {managed ? '' : 'bg-neutral-50 dark:bg-app'}"
   data-ec-root
   onpointerdowncapture={openOnDoubleClick}
 >

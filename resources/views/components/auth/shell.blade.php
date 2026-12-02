@@ -3,7 +3,7 @@
     'description' => null,
 ])
 
-<section class="auth-shell application-settings-form">
+<section data-openstead-backdrop="auth" class="auth-shell application-settings-form">
     <div class="auth-shell-content">
         <div class="auth-card">
             <div class="auth-card-heading">

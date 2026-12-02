@@ -1,5 +1,16 @@
 @extends('layouts.base')
 @section('body')
+    @php
+        $backdrop = match (true) {
+            $fullBleed ?? false => 'canvas',
+            request()->routeIs('dashboard') => 'dashboard',
+            request()->routeIs('project.index') && request()->filled('project') => 'project',
+            request()->routeIs('project.*') => 'projects',
+            request()->routeIs('onboarding') && request()->query('step') === 'openstead-service' => 'service',
+            request()->routeIs('onboarding') && request()->query('step') === 'openstead-deploy' => 'deploy',
+            default => 'settings',
+        };
+    @endphp
     @parent
     @if (\App\Support\OpensteadSession::enabled())
         <script type="module" src="{{ asset('js/openstead-auth.js') }}"></script>
@@ -162,7 +173,7 @@
             {{-- ============ MAIN ============ --}}
             @if ($fullBleed ?? false)
                 {{-- Full-bleed pages (canvases) fill the space between the top bar and the sidebar. --}}
-                <main class="app-main app-main-full relative min-h-0 flex-1 bg-neutral-50 dark:bg-app lg:pt-12"
+                <main data-openstead-backdrop="{{ $backdrop }}" class="app-main app-main-full relative min-h-0 flex-1 bg-neutral-50 dark:bg-app lg:pt-12"
                     :class="[collapsed ? 'lg:ml-(--sidebar-collapsed-w)' : 'lg:ml-56', sidebarReady ? 'transition-[margin] duration-200' : '']">
                     <div class="relative h-full">
                         {{ $slot }}
@@ -170,8 +181,8 @@
                 </main>
             @else
                 <main
-                    @class(['app-main min-h-screen bg-neutral-50 dark:bg-app px-5 py-6 sm:px-8 lg:px-10 lg:pt-[calc(3rem+1.75rem)] lg:pb-10',
-                        'openstead-dashboard-backdrop' => request()->routeIs('dashboard')])
+                    data-openstead-backdrop="{{ $backdrop }}"
+                    class="app-main min-h-screen bg-neutral-50 dark:bg-app px-5 py-6 sm:px-8 lg:px-10 lg:pt-[calc(3rem+1.75rem)] lg:pb-10"
                     :class="[collapsed ? 'lg:ml-(--sidebar-collapsed-w)' : 'lg:ml-56', sidebarReady ? 'transition-[margin] duration-200' : '', pageWidth === 'centered' ? '' : 'app-main-wide']">
                     <div class="w-full" :class="pageWidth === 'centered' ? 'mx-auto max-w-[1400px]' : 'max-w-none'">
                         {{ $slot }}

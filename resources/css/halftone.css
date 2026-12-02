@@ -1,85 +1,179 @@
-/* The artwork sits behind the native cards and canvas grid. */
-.auth-shell,
-.app-main:not(.app-main-full) {
+/* Shared gradients and print textures. The selected layout owns the base surface. */
+[data-openstead-backdrop] {
+    --backdrop-ink: #746452;
+    --backdrop-warm: #d5a276;
+    --backdrop-cool: #cbb9d8;
+    --backdrop-wash: 22%;
+    --backdrop-secondary-wash: 14%;
+    --backdrop-dot: 0.85px;
+    --backdrop-grid: 7px;
+    --backdrop-dot-opacity: 0.18;
+    --backdrop-a: 98% 0%;
+    --backdrop-b: 10% 95%;
+    --backdrop-mask: radial-gradient(ellipse 46% 36% at var(--backdrop-a), #000 8%, transparent 100%);
     position: relative;
     isolation: isolate;
 }
 
-.auth-shell::before,
-.app-main.openstead-dashboard-backdrop::after {
-    content: "";
+[data-openstead-backdrop]::before,
+[data-openstead-backdrop]::after {
     position: absolute;
+    inset: 0;
     z-index: -1;
     pointer-events: none;
+}
+
+[data-openstead-backdrop]::before {
+    content: "";
+    background:
+        radial-gradient(ellipse 88% 64% at var(--backdrop-a), color-mix(in oklab, var(--backdrop-warm) var(--backdrop-wash), transparent), transparent 72%),
+        radial-gradient(ellipse 64% 70% at var(--backdrop-b), color-mix(in oklab, var(--backdrop-cool) var(--backdrop-secondary-wash), transparent), transparent 76%);
+}
+
+[data-openstead-backdrop]::after {
+    content: "";
+    background-image: radial-gradient(circle, var(--backdrop-ink) var(--backdrop-dot), transparent calc(var(--backdrop-dot) + 0.45px));
+    background-size: var(--backdrop-grid) var(--backdrop-grid);
+    mask-image: var(--backdrop-mask);
+    opacity: var(--backdrop-dot-opacity);
+}
+
+.dark [data-openstead-backdrop] {
+    --backdrop-ink: #e7cee7;
+    --backdrop-wash: 15%;
+    --backdrop-secondary-wash: 10%;
+}
+
+[data-openstead-backdrop="auth"] {
+    --backdrop-warm: #bba3df;
+    --backdrop-cool: #e5b68f;
+    --backdrop-wash: 32%;
+    --backdrop-a: 16% 8%;
+    --backdrop-b: 94% 95%;
+}
+
+[data-openstead-backdrop="dashboard"] {
+    --backdrop-warm: #d8a7bd;
+    --backdrop-cool: #8e99cb;
+    --backdrop-a: 96% 0%;
+    --backdrop-b: 5% 100%;
+}
+
+[data-openstead-backdrop="auth"]::after,
+[data-openstead-backdrop="dashboard"]::after {
     background: url("/images/openstead-coast-halftone.webp") center bottom / cover no-repeat;
     mix-blend-mode: multiply;
+    mask-image: linear-gradient(transparent, #000 45%);
 }
 
-.auth-shell::before {
-    inset: 0;
-    opacity: 0.48;
+[data-openstead-backdrop="auth"]::after {
+    opacity: 0.42;
 }
 
-.app-main.openstead-dashboard-backdrop::after {
+[data-openstead-backdrop="dashboard"]::after {
     inset: auto 0 0;
-    height: min(32rem, 55vh);
-    opacity: 0.2;
-    mask-image: linear-gradient(transparent, #000 38%);
+    height: min(27rem, 52vh);
+    opacity: 0.21;
 }
 
-.dark .auth-shell::before,
-.dark .app-main.openstead-dashboard-backdrop::after {
+.dark [data-openstead-backdrop="auth"]::after,
+.dark [data-openstead-backdrop="dashboard"]::after {
     filter: invert(1);
     mix-blend-mode: screen;
 }
 
-.dark .auth-shell::before {
-    opacity: 0.36;
+.dark [data-openstead-backdrop="auth"]::after {
+    opacity: 0.3;
 }
 
-.dark .app-main.openstead-dashboard-backdrop::after {
-    opacity: 0.18;
+[data-openstead-backdrop="projects"] {
+    --backdrop-ink: #3a7569;
+    --backdrop-warm: #9dc8b7;
+    --backdrop-cool: #a59bcf;
+    --backdrop-grid: 6px;
+    --backdrop-dot: 0.75px;
+    --backdrop-a: 100% 0%;
+    --backdrop-b: 0% 100%;
+    --backdrop-mask: radial-gradient(ellipse 57% 52% at 105% -4%, #000 16%, transparent 95%);
 }
 
-.app-main:not(.app-main-full)::before {
-    content: "";
-    position: absolute;
-    z-index: -1;
-    pointer-events: none;
-    inset: 0 0 auto auto;
-    width: min(100%, 62rem);
-    height: 27rem;
-    background-image: radial-gradient(circle, currentColor 1px, transparent 1.4px);
-    background-size: 7px 7px;
-    mask-image: radial-gradient(ellipse at 100% 0%, #000, transparent 70%);
-    opacity: 0.15;
+[data-openstead-backdrop="project"] {
+    --backdrop-ink: #655894;
+    --backdrop-warm: #afa1d8;
+    --backdrop-cool: #88b9c1;
+    --backdrop-grid: 8px;
+    --backdrop-dot: 0.9px;
+    --backdrop-a: 98% 4%;
+    --backdrop-b: 0% 93%;
+    --backdrop-mask: linear-gradient(142deg, transparent 42%, #0002 60%, #000 100%);
 }
 
-.app-main:has([data-openstead-projects], [data-openstead-project-detail])::before {
-    opacity: 0.05;
+[data-openstead-backdrop="project"]::after {
+    background-image:
+        radial-gradient(circle, var(--backdrop-ink) 0.85px, transparent 1.3px),
+        radial-gradient(circle, var(--backdrop-ink) 0.55px, transparent 1px);
+    background-position: 0 0, 4px 4px;
 }
 
-.app-main.openstead-dashboard-backdrop:has([data-openstead-projects])::after {
-    height: min(22rem, 42vh);
-    opacity: 0.10;
+[data-openstead-backdrop="service"] {
+    --backdrop-ink: #405884;
+    --backdrop-warm: #8ab4de;
+    --backdrop-cool: #b5a8db;
+    --backdrop-grid: 9px;
+    --backdrop-dot: 1px;
+    --backdrop-a: 94% 7%;
+    --backdrop-b: 22% 100%;
+    --backdrop-mask: radial-gradient(ellipse 37% 70% at 113% 48%, #000 10%, transparent 100%);
+}
+
+[data-openstead-backdrop="deploy"] {
+    --backdrop-ink: #985979;
+    --backdrop-warm: #e8a6a0;
+    --backdrop-cool: #b19bd9;
+    --backdrop-grid: 7px;
+    --backdrop-a: 92% 4%;
+    --backdrop-b: 2% 90%;
+    --backdrop-mask:
+        radial-gradient(ellipse 43% 41% at 104% 8%, #000 20%, transparent 100%),
+        radial-gradient(ellipse 30% 41% at 0% 100%, #0008, transparent 100%);
+}
+
+[data-openstead-backdrop="canvas"] {
+    --backdrop-ink: #397978;
+    --backdrop-warm: #92c7bc;
+    --backdrop-cool: #92a7d4;
+    --backdrop-a: 6% 2%;
+    --backdrop-b: 89% 94%;
+    --backdrop-dot-opacity: 0.14;
+    --backdrop-mask: radial-gradient(ellipse 48% 62% at 100% 100%, #000 8%, transparent 100%);
+}
+
+.dark [data-openstead-backdrop="projects"],
+.dark [data-openstead-backdrop="project"],
+.dark [data-openstead-backdrop="service"],
+.dark [data-openstead-backdrop="deploy"],
+.dark [data-openstead-backdrop="canvas"] {
+    --backdrop-ink: #d3cce7;
 }
 
 @media (max-width: 640px) {
-    .auth-shell::before {
-        background-position: 30% bottom;
-        opacity: 0.4;
+    [data-openstead-backdrop]::after {
+        opacity: calc(var(--backdrop-dot-opacity) * 0.8);
     }
 
-    .app-main:not(.app-main-full)::before {
-        height: 17rem;
-        opacity: 0.1;
+    [data-openstead-backdrop="auth"]::after {
+        background-position: 28% bottom;
+        opacity: 0.32;
+    }
+
+    .dark [data-openstead-backdrop="auth"]::after {
+        opacity: 0.25;
     }
 }
 
 @media (forced-colors: active), print {
-    .auth-shell::before,
-    .app-main:not(.app-main-full)::before,
-    .app-main.openstead-dashboard-backdrop::after {
+    [data-openstead-backdrop]::before,
+    [data-openstead-backdrop]::after {
         display: none;
     }
 }
