@@ -118,7 +118,7 @@
                 $native = !\App\Support\OpensteadSession::enabled();
                 $navSections = collect([
                     'Workspace' => [
-                        ['label' => 'Dashboard', 'icon' => 'dashboard', 'href' => '/', 'active' => request()->is('/', 'dashboard/*', 'canvas')],
+                        ['label' => 'Dashboard', 'icon' => 'dashboard', 'href' => route('dashboard', $workspaceQuery), 'active' => request()->is('/', 'dashboard/*', 'canvas')],
                         ['label' => 'Projects', 'icon' => 'projects', 'href' => route('project.index', $workspaceQuery), 'active' => request()->is('projects', 'projects/*', 'project/*')],
                         ['label' => 'Monitoring', 'icon' => 'graph', 'children' => [
                             ['label' => 'Analytics', 'icon' => 'analytics', 'href' => $opensteadPage('analytics'), 'active' => $opensteadActive('analytics'), 'navigate' => false, 'visible' => $teamWide],
@@ -154,7 +154,8 @@
                         ]],
                         ['label' => 'Notifications', 'icon' => 'notifications', 'href' => $opensteadPage('notifications'), 'active' => $opensteadActive('notifications'), 'navigate' => false, 'visible' => $teamWide],
                         ['label' => 'Profile', 'icon' => 'profile', 'href' => $opensteadPage('profile'), 'active' => $opensteadActive('profile'), 'navigate' => false],
-                        ['label' => 'Keys & Tokens', 'icon' => 'keys', 'children' => [
+                        ...(!$native ? [['label' => 'API Tokens', 'icon' => 'keys', 'href' => $opensteadPage('api-keys'), 'active' => $opensteadActive('api-keys'), 'navigate' => false]] : []),
+                        ['label' => 'Keys & Tokens', 'icon' => 'keys', 'visible' => $native, 'children' => [
                             ['label' => 'API Tokens', 'icon' => 'code', 'href' => $opensteadPage('api-keys'), 'active' => $opensteadActive('api-keys'), 'navigate' => false],
                             ['label' => 'Integration Tokens', 'icon' => 'network', 'href' => route('security.integration-tokens'), 'active' => request()->is('security/integration-tokens'), 'visible' => $native && $teamWide && auth()->user()?->can('viewAny', App\Models\IntegrationToken::class)],
                         ]],

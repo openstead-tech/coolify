@@ -7318,3 +7318,18 @@ html.dark .project-card-stats-dot {
     from { opacity: 0; }
     to { opacity: 1; }
 }
+
+[data-resource-deploy-actions]:has([data-resource-menu]:not([hidden])) > .split-action-main {
+    border-radius: 6px 0 0 6px;
+}
+
+@media (pointer: coarse) {
+    [data-resource-actions] :is(.button, .split-action-main, .split-action-caret),
+    :is([data-openstead-workspace-switcher], [data-resource-menu]) .listbox-option {
+        min-height: 2.75rem;
+    }
+
+    [data-resource-actions] .split-action-caret {
+        width: 2.75rem;
+    }
+}

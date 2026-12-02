@@ -15,6 +15,7 @@
             'cron' => ['Cron job', 'Run a command on a recurring schedule.'],
         ],
     ];
+    $searchableResources = [];
     $kinds = array_merge(...array_values($groups));
     $requestedKind = request()->query('resource');
     $kind = is_string($requestedKind) && isset($kinds[$requestedKind])
@@ -51,7 +52,7 @@
 
 <div class="application-settings-form w-full">
     <nav aria-label="Deployment navigation" class="mb-4 flex flex-wrap items-center gap-2 text-sm">
-        <a class="button" href="{{ route('project.index', $workspaceQuery + $projectQuery) }}" data-openstead-project-link>Back to project</a>
+        <a class="button" href="{{ route('project.index', $contextQuery) }}" data-openstead-project-link>{{ $projectQuery ? 'Back to project' : 'Back to projects' }}</a>
         @if ($kind)
             <a class="button" href="{{ $deployments }}" data-openstead-resource-link>Choose a resource</a>
         @endif
@@ -65,9 +66,9 @@
                         <x-openstead-icon name="search" class="pointer-events-none absolute top-2.5 left-2.5 size-4 text-neutral-400" />
                         <input x-model="search" type="search" class="input w-full pl-8!" placeholder="Search resources">
                     </label>
-                    <div class="view-toggle">
-                        <button type="button" class="button" :aria-pressed="grid" @click="grid = true">Grid</button>
-                        <button type="button" class="button" :aria-pressed="!grid" @click="grid = false">List</button>
+                    <div class="view-toggle hidden! sm:flex!">
+                        <button type="button" :class="{ 'is-selected': grid }" :aria-pressed="grid" @click="grid = true">Grid</button>
+                        <button type="button" :class="{ 'is-selected': !grid }" :aria-pressed="!grid" @click="grid = false">List</button>
                     </div>
                 </div>
             </x-application.settings-section>
@@ -83,25 +84,29 @@
                             $items[] = [$id, $name, $description, null, $resourceIcons[$id]];
                         }
                     }
-                    $searchItems = array_map(fn ($item) => strtolower($item[1].' '.$item[2]), $items);
+                    $searchItems = array_map(fn ($item) => mb_strtolower($kinds[$item[0]][0].' '.$item[1].' '.$item[2]), $items);
+                    array_push($searchableResources, ...$searchItems);
                 @endphp
-                <x-application.settings-section :title="$label" flush>
-                    <div class="grid gap-3 p-4" :class="grid ? 'sm:grid-cols-2 xl:grid-cols-3' : 'grid-cols-1'">
-                        @foreach ($items as [$id, $name, $description, $source, $icon])
-                            <a x-show="@js(strtolower($name.' '.$description)).includes(search.trim().toLowerCase())"
-                                class="flex items-start gap-3 rounded-lg border border-neutral-200 p-3 hover:border-coollabs dark:border-white/10"
-                                href="{{ route('onboarding', ['step' => 'openstead-deploy', 'resource' => $id] + ($source ? ['source' => $source] : []) + $contextQuery) }}">
-                                <x-openstead-icon :name="$icon" class="mt-0.5 size-4 shrink-0" />
-                                <span>
-                                    <span class="block text-sm font-semibold">{{ $name }}</span>
-                                    <span class="mt-1 block text-sm text-neutral-500 dark:text-fg-dim">{{ $description }}</span>
-                                </span>
-                            </a>
-                        @endforeach
-                        <p x-show="search.trim() && !@js($searchItems).some(text => text.includes(search.trim().toLowerCase()))" class="text-sm text-neutral-500">No matching resources.</p>
-                    </div>
-                </x-application.settings-section>
+                <div x-show="!search.trim() || @js($searchItems).some(text => text.includes(search.trim().toLowerCase()))">
+                    <x-application.settings-section :title="$label" flush>
+                        <div class="grid gap-3 p-4" :class="grid ? 'sm:grid-cols-2 xl:grid-cols-3' : 'grid-cols-1'">
+                            @foreach ($items as $index => [$id, $name, $description, $source, $icon])
+                                <a x-show="@js($searchItems[$index]).includes(search.trim().toLowerCase())"
+                                    class="flex items-start gap-3 rounded-lg border border-neutral-200 p-3 hover:border-coollabs dark:border-white/10"
+                                    href="{{ route('onboarding', ['step' => 'openstead-deploy', 'resource' => $id] + ($source ? ['source' => $source] : []) + $contextQuery) }}">
+                                    <x-openstead-icon :name="$icon" class="mt-0.5 size-4 shrink-0" />
+                                    <span>
+                                        <span class="block text-sm font-semibold">{{ $name }}</span>
+                                        <span class="mt-1 block text-sm text-neutral-500 dark:text-fg-dim">{{ $description }}</span>
+                                    </span>
+                                </a>
+                            @endforeach
+                        </div>
+                    </x-application.settings-section>
+                </div>
             @endforeach
+            <p x-cloak x-show="search.trim() && !@js($searchableResources).some(text => text.includes(search.trim().toLowerCase()))"
+                role="status" class="px-4 text-sm text-neutral-500 dark:text-fg-dim">No resources match your search.</p>
         </div>
     @else
         <section class="application-settings-section" data-openstead-managed data-resource-kind="{{ $kind }}" wire:ignore>
@@ -123,43 +128,40 @@
                     <div data-openstead-source class="space-y-4">
                         @if ($hasSource)
                             <fieldset class="space-y-2">
+                                <label class="block">
+                                    Source type
+                                    <select class="input w-full" name="sourceType">
+                                        <option value="github">Import from GitHub</option>
+                                        <option value="repository">Public Git URL</option>
+                                    @if (in_array($kind, ['web', 'static'], true))
+                                        <option value="archive">Source archive</option>
+                                    @endif
+                                        @if ($kind !== 'static')
+                                            <option value="image">Container image</option>
+                                        @endif
+                                    </select>
+                                </label>
                                 <div data-github-picker class="space-y-2">
                                     <p data-github-status role="status" class="text-sm text-neutral-500 dark:text-fg-dim"></p>
                                     <button type="button" class="button" data-github-connect hidden>Connect GitHub</button>
                                     <div data-github-repositories class="space-y-2" hidden>
-                                        <label class="block">GitHub account<select class="input w-full" data-github-account></select></label>
+                                        <label class="block" data-github-account-field>GitHub account<select class="input w-full" data-github-account></select></label>
                                         <select data-github-repository hidden aria-label="Selected repository"></select>
                                         <label class="block">Filter repositories on this page<input type="search" class="input w-full" data-github-filter></label>
                                         <ul class="divide-y divide-neutral-200 rounded-lg border border-neutral-200 dark:divide-white/10 dark:border-white/10" data-github-list></ul>
                                         <p data-github-empty hidden class="text-sm">No repositories match this filter.</p>
-                                        <div class="flex items-center gap-2" data-github-pagination hidden>
+                                        <div class="flex flex-wrap items-center gap-2" data-github-pagination hidden>
                                             <button type="button" class="button" data-github-previous>Previous repositories</button>
                                             <button type="button" class="button" data-github-next>More repositories</button>
                                         </div>
                                     </div>
                                 </div>
-                                <details data-openstead-other-sources class="space-y-2">
-                                    <summary class="cursor-pointer text-sm font-semibold">Source type</summary>
-                                    <label class="block">
-                                        Source
-                                        <select class="input w-full" name="sourceType">
-                                            <option value="github">Import from GitHub</option>
-                                            <option value="repository">Public Git URL</option>
-                                        @if (in_array($kind, ['web', 'static'], true))
-                                            <option value="archive">Source archive</option>
-                                        @endif
-                                            @if ($kind !== 'static')
-                                                <option value="image">Container image</option>
-                                            @endif
-                                        </select>
-                                    </label>
-                                    <label class="block" data-repository hidden>Repository URL<input class="input w-full" name="repository" type="url"></label>
-                                    <label class="block" data-repository hidden>Branch<input class="input w-full" name="branch" value="main"></label>
-                                    @if (in_array($kind, ['web', 'static'], true))
-                                        <label class="block" hidden>Source ZIP<input class="input w-full" name="archive" type="file" accept=".zip" disabled></label>
-                                    @endif
-                                    <label class="block" data-image hidden>Container image<input class="input w-full" name="image" placeholder="nginx:alpine"></label>
-                                </details>
+                                <label class="block" data-repository hidden>Repository URL<input class="input w-full" name="repository" type="url"></label>
+                                <label class="block" data-repository hidden>Branch<input class="input w-full" name="branch" value="main"></label>
+                                @if (in_array($kind, ['web', 'static'], true))
+                                    <label class="block" hidden>Source ZIP<input class="input w-full" name="archive" type="file" accept=".zip" disabled></label>
+                                @endif
+                                <label class="block" data-image hidden>Container image<input class="input w-full" name="image" placeholder="nginx:alpine"></label>
                             </fieldset>
                         @endif
                         <button type="button" class="button button-highlighted" data-openstead-continue>Continue</button>

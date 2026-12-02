@@ -138,7 +138,7 @@ function install(root) {
             workspace.replaceChildren(...overview.workspaces.map(item => new Option(item.name, item.id)));
             workspace.value = overview.selected;
             find("toolbar").hidden = !overview.workspaces.length;
-            find("workspace-field").hidden = overview.workspaces.length < 2;
+            find("workspace-field").hidden = overview.workspaces.length < 2 || !!document.querySelector("[data-openstead-workspace-switcher]");
             search.disabled = !overview.workspace || !!overview.accessError;
             const title = root.querySelector("#openstead-projects-title a");
             if (title && overview.selected) title.href = "/projects?" + new URLSearchParams({ workspace: overview.selected });

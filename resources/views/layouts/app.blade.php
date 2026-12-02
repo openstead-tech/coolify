@@ -1,6 +1,9 @@
 @extends('layouts.base')
 @section('body')
     @php
+        $requestedWorkspace = request()->query('workspace');
+        $dashboardUrl = route('dashboard', is_string($requestedWorkspace) && \Illuminate\Support\Str::isUuid($requestedWorkspace)
+            ? ['workspace' => $requestedWorkspace] : []);
         $backdrop = match (true) {
             $fullBleed ?? false => 'canvas',
             request()->routeIs('dashboard') => 'dashboard',
@@ -61,7 +64,7 @@
                 {{-- Brand (width tracks sidebar) --}}
                 <div class="app-topbar-brand flex items-center gap-2 h-full shrink-0 border-r border-black/[0.06] bg-neutral-50 dark:border-white/[0.04] dark:bg-app transition-[width] duration-200"
                     :class="collapsed ? 'w-(--sidebar-collapsed-w) justify-center px-0 border-b' : 'w-56 px-4'">
-                    <a href="/" {{ wireNavigate() }} title="Openstead" aria-label="Openstead dashboard"
+                    <a href="{{ $dashboardUrl }}" {{ wireNavigate() }} title="Openstead" aria-label="Openstead dashboard"
                         class="flex min-w-0 items-center gap-2 transition-opacity hover:opacity-80">
                         <x-openstead-mark class="size-5" />
                         <span x-show="!collapsed" class="truncate text-[15px] font-semibold tracking-tight">Openstead</span>
@@ -105,7 +108,7 @@
                 {{-- Panel: slides in from the right (iOS drawer curve), exits faster --}}
                 <div class="fixed inset-y-0 right-0 flex" :class="!open && 'pointer-events-none'">
                     <div x-show="open" x-cloak x-trap.inert.noscroll="open"
-                        role="dialog" aria-modal="true" aria-label="Navigation menu"
+                        id="mobile-sidebar-panel" role="dialog" aria-modal="true" aria-label="Navigation menu"
                         x-transition:enter="transform transition ease-[cubic-bezier(0.32,0.72,0,1)] duration-300"
                         x-transition:enter-start="translate-x-full" x-transition:enter-end="translate-x-0"
                         x-transition:leave="transform transition ease-in duration-200"
@@ -113,7 +116,7 @@
                         class="relative flex h-full w-72 max-w-[85vw] min-w-0 flex-col overflow-hidden rounded-l-2xl border-l border-neutral-200 bg-white shadow-[-8px_0_30px_-6px_rgba(0,0,0,0.18)] dark:border-white/[0.12] dark:bg-panel dark:shadow-[-8px_0_30px_-4px_rgba(0,0,0,0.5)]">
                         <div data-mobile-sidebar-brand
                             class="flex h-12 shrink-0 items-center justify-between gap-1.5 border-b border-neutral-200 px-4 dark:border-white/[0.06]">
-                            <a href="/" {{ wireNavigate() }} aria-label="Openstead dashboard"
+                            <a href="{{ $dashboardUrl }}" {{ wireNavigate() }} aria-label="Openstead dashboard"
                                 class="flex min-w-0 items-center gap-2 text-[15px] font-semibold tracking-tight transition-opacity hover:opacity-80">
                                 <x-openstead-mark class="size-5" />
                                 Openstead
@@ -142,12 +145,16 @@
             <div
                 class="sticky top-0 z-40 flex items-center justify-between px-4 py-3 gap-x-4 sm:px-6 lg:hidden bg-white/95 dark:bg-panel/95 backdrop-blur-sm border-b border-neutral-200/60 dark:border-white/[0.06]">
                 <div class="flex min-w-0 flex-1 items-center gap-2.5">
-                    <a href="/" aria-label="Openstead dashboard"
+                    <a href="{{ $dashboardUrl }}" aria-label="Openstead dashboard"
                         class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-neutral-100 transition-opacity hover:opacity-80 dark:bg-white/[0.06]">
                         <x-openstead-mark class="size-5" />
                     </a>
                     <div class="min-w-0" x-data="{ collapsed: false }">
-                        <livewire:switch-team />
+                        @if (\App\Support\OpensteadSession::enabled())
+                            <x-openstead-workspace-switcher />
+                        @else
+                            <livewire:switch-team />
+                        @endif
                     </div>
                 </div>
                 <div class="flex shrink-0 items-center gap-1">
@@ -162,8 +169,8 @@
                         <livewire:upgrade key="mobile-upgrade" />
                     @endif
                     <x-top-user-menu />
-                    <button type="button" x-on:click="open = !open"
-                        class="-mr-1 flex size-9 items-center justify-center rounded-md text-neutral-500 transition-transform duration-100 ease-out hover:bg-neutral-100 hover:text-black active:scale-90 dark:text-fg-dim dark:hover:bg-white/[0.06] dark:hover:text-fg">
+                    <button type="button" x-on:click="open = !open" x-bind:aria-expanded="open" aria-controls="mobile-sidebar-panel"
+                        class="-mr-1 flex size-10 items-center justify-center rounded-md text-neutral-500 transition-transform duration-100 ease-out hover:bg-neutral-100 hover:text-black active:scale-90 dark:text-fg-dim dark:hover:bg-white/[0.06] dark:hover:text-fg">
                         <span class="sr-only">Open sidebar</span>
                         <x-openstead-icon name="menu" class="size-5" />
                     </button>

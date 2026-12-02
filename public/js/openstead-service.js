@@ -101,12 +101,16 @@ function install(root) {
         const actions = service.lifecycleStatus === "suspended"
             ? [["resume", "Resume"]] : [["restart", "Restart"], ["suspend", "Stop"]];
         lifecycle.replaceChildren(...actions.map(([action, label]) => {
-            const control = button(label, () => void run(async () => {
-                if (action === "suspend" && !confirm(`Stop ${service.name}?`)) return;
-                if (actionKey?.action !== action) actionKey = { action, id: crypto.randomUUID() };
-                const { operation } = await post(path + "/actions", { action }, actionKey.id);
-                location.assign(href("general", { operation: operation.id }));
-            }));
+            const control = button(label, () => {
+                menu.open = false;
+                menu.querySelector("summary").focus();
+                void run(async () => {
+                    if (action === "suspend" && !confirm(`Stop ${service.name}?`)) return;
+                    if (actionKey?.action !== action) actionKey = { action, id: crypto.randomUUID() };
+                    const { operation } = await post(path + "/actions", { action }, actionKey.id);
+                    location.assign(href("general", { operation: operation.id }));
+                });
+            });
             control.className = "listbox-option";
             return control;
         }));
@@ -147,7 +151,7 @@ function install(root) {
         }
         if (config.sourceType === "image") runtimeFields.push(field("image", "Docker Image", { value: config.image }));
         if (service.kind === "static") buildFields.push(field("publishDirectory", "Publish Directory", { value: config.publishDirectory }));
-        if (["web", "private"].includes(service.kind)) runtimeFields.push(field("port", "Ports Exposes", { value: config.port, type: "number" }));
+        if (["web", "private"].includes(service.kind)) runtimeFields.push(field("port", "Port", { value: config.port, type: "number" }));
         if (service.kind === "cron") runtimeFields.push(field("schedule", "Schedule", { value: config.schedule }));
         const settings = [details, access];
         if (buildFields.length) {

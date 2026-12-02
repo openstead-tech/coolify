@@ -25,9 +25,10 @@
     closePanel() {
         this.open = false;
     },
-}" @avatar-updated.window="avatarUrl = $event.detail.url" @keydown.escape.window="closePanel()" @resize.window="open && fitPanel()"
-    @click.outside="closePanel()">
-    <button type="button" x-ref="userMenuButton" @click="open ? closePanel() : openPanel()"
+}" @avatar-updated.window="avatarUrl = $event.detail.url" @keydown.escape="if (open) { $event.stopPropagation(); closePanel(); $refs.userMenuButton.focus() }" @resize.window="open && fitPanel()"
+    @click.outside="closePanel()" x-on:livewire:navigating.window="closePanel()"
+    @focusout="if ($event.relatedTarget && !$el.contains($event.relatedTarget)) closePanel()">
+    <button type="button" x-bind:aria-expanded="open" x-ref="userMenuButton" @click="open ? closePanel() : openPanel()"
         title="{{ $userName }}" aria-label="Account menu for {{ $userName }}"
         @if ($sidebar) :class="collapsed ? 'w-8 px-0' : 'w-full'" @endif
         @class([

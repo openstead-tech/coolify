@@ -750,7 +750,7 @@ function install(root) {
         const selector = find("select");
         selector.replaceChildren(...overview.workspaces.map(item => new Option(item.name, item.id)));
         selector.value = workspace.id;
-        find("picker").hidden = overview.workspaces.length < 2;
+        find("picker").hidden = overview.workspaces.length < 2 || !!document.querySelector("[data-openstead-workspace-switcher]");
         find("context").textContent = workspace.name;
         login.hidden = true;
         status.textContent = "";

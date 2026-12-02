@@ -127,8 +127,12 @@
     x-on:name-changed.window="renamed[$event.detail.uuid] = $event.detail.name"
     @if ($managedProject) x-on:openstead-project-ready.window="managedCrumbs = $event.detail" @endif>
     {{-- Team --}}
-    <div class="shrink-0" x-data="{ collapsed: false }">
-        <livewire:switch-team />
+    <div class="min-w-0 max-w-52 shrink" x-data="{ collapsed: false }">
+        @if (\App\Support\OpensteadSession::enabled())
+            <x-openstead-workspace-switcher />
+        @else
+            <livewire:switch-team />
+        @endif
     </div>
 
     @if ($managedProject)

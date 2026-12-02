@@ -36,26 +36,23 @@
         </div>
         <div data-resource-action-anchor class="shrink-0">
             <div data-resource-actions class="resource-heading-navbar application-heading-actions flex items-center gap-1">
-                <details data-resource-links class="relative" hidden>
-                    <summary class="button cursor-pointer list-none">
-                        <x-reicon name="link" class="size-3.5" />
-                        Links
-                        <x-reicon name="chevron-down" class="size-3" />
-                    </summary>
-                    <div class="listbox-panel absolute right-0 z-50 min-w-44">
-                        <a data-resource-url class="listbox-option" target="_blank" rel="noopener noreferrer">Open app</a>
-                    </div>
-                </details>
+                <a data-resource-links data-resource-url class="button" target="_blank" rel="noopener noreferrer" hidden>
+                    <x-reicon name="link" class="size-3.5" />
+                    Open app
+                </a>
                 <div data-resource-deploy-actions class="split-action relative" hidden>
                     <button data-resource-deploy type="button" class="split-action-main">
                         <x-reicon name="play-circle" class="size-3.5" />
                         <span data-resource-deploy-label>Deploy</span>
                     </button>
-                    <details data-resource-menu class="relative" hidden>
-                        <summary class="split-action-caret cursor-pointer list-none" aria-label="Deployment actions">
+                    <details data-resource-menu class="relative" hidden x-data
+                        @click.outside="$el.open = false"
+                        @focusout="if ($event.relatedTarget && !$el.contains($event.relatedTarget)) $el.open = false"
+                        @keydown.escape="if ($el.open) { $event.stopPropagation(); $el.open = false; $refs.trigger.focus() }">
+                        <summary class="split-action-caret cursor-pointer list-none" aria-label="Service actions" x-ref="trigger">
                             <x-reicon name="chevron-down" class="size-3.5" />
                         </summary>
-                        <div data-resource-lifecycle class="listbox-panel absolute right-0 z-50 min-w-46"></div>
+                        <div data-resource-lifecycle class="listbox-panel right-0! left-auto! z-50! [&_button]:min-h-10"></div>
                     </details>
                 </div>
             </div>

@@ -8,6 +8,9 @@
     closeResetTimer: null,
     isPaletteTransitioning: false,
     allSearchableItems: [],
+    opensteadSearch: @js(\App\Support\OpensteadSession::enabled() ? asset('js/openstead-search.js').'?v='.substr(sha1_file(public_path('js/openstead-search.js')), 0, 12) : null),
+    searchError: '',
+    searchRequest: 0,
     searchQuery: '',
     creatableItems: [],
     isCreateMode: false,
@@ -102,7 +105,7 @@
         }).slice(0, 20);
 
         // A vulnerability ID opens the Security page with that search (resources/js/vulnerability-search.js).
-        const vulnerability = window.vulnerabilitySearchItem?.(this.searchQuery, this.vulnerabilitiesUrl);
+        const vulnerability = this.opensteadSearch ? null : window.vulnerabilitySearchItem?.(this.searchQuery, this.vulnerabilitiesUrl);
         if (vulnerability) {
             return [vulnerability, ...results].slice(0, 20);
         }
@@ -164,14 +167,20 @@
         this.isLoadingInitialData = true;
         this.showLoadingSpinner = false;
         this.searchQuery = '';
+        this.searchError = '';
         this.pageItems = window.currentPageSearchItems?.() ?? [];
         this.scope = 'global';
         // Only show the spinner when loading takes longer than 150ms, so fast (cached) loads do not flash the icon
         this.spinnerTimer = setTimeout(() => {
             if (this.isLoadingInitialData) this.showLoadingSpinner = true;
         }, 150);
-        $wire.openSearchModal().then(() => {
-            this.allSearchableItems = ($wire.allSearchableItems || []).filter(item => item.type !== 'server');
+        const request = ++this.searchRequest;
+        const load = this.opensteadSearch
+            ? import(this.opensteadSearch).then(({ searchItems }) => searchItems())
+            : $wire.openSearchModal().then(() => ($wire.allSearchableItems || []).filter(item => item.type !== 'server'));
+        load.then(items => {
+            if (request !== this.searchRequest) return;
+            this.allSearchableItems = items;
             this.creatableItems = @js(\App\Support\OpensteadSession::enabled()) ? [] : ($wire.creatableItems || []).filter(item =>
                 !['server', 'private-key', 'github-app', 'canvas'].includes(item.type)
                 && !['Applications', 'Databases', 'Services'].includes(item.category));
@@ -180,14 +189,16 @@
             this.showLoadingSpinner = false;
             setTimeout(() => this.$refs.searchInput?.focus(), 50);
         }).catch(() => {
-            // Handle case where component was destroyed during navigation
+            if (request !== this.searchRequest) return;
             clearTimeout(this.spinnerTimer);
-            this.modalOpen = false;
             this.isLoadingInitialData = false;
             this.showLoadingSpinner = false;
+            if (this.opensteadSearch) this.searchError = 'Workspace search is unavailable. Reopen search to try again.';
+            else this.modalOpen = false;
         });
     },
     closeModal() {
+        this.searchRequest += 1;
         this.modalOpen = false;
         this.selectedIndex = -1;
         this.isSearching = false;
@@ -429,7 +440,8 @@
                         </svg>
                     </span>
                     <input type="text" x-model="searchQuery"
-                        :placeholder="scope === 'page' ? 'Search this page…' : 'Search resources, paths, everything (type new for create)...'"
+                        aria-label="Search"
+                        :placeholder="scope === 'page' ? 'Search this page…' : (opensteadSearch ? 'Search projects and services…' : 'Search resources, paths, everything (type new for create)…')"
                         x-ref="searchInput"
                         x-init="$watch('modalOpen', value => { if (value) setTimeout(() => $refs.searchInput.focus(), 100) })"
                         class="command-palette-input" autocomplete="off" spellcheck="false" />
@@ -443,7 +455,8 @@
                 </div>
 
                 <!-- Search results -->
-                <div x-show="searchQuery.length >= 1 || scope === 'page'" x-cloak class="command-palette-body relative">
+                <div x-show="searchQuery.length >= 1 || scope === 'page' || searchError" x-cloak class="command-palette-body relative">
+                    <p x-show="searchError && scope === 'global'" class="command-palette-status" role="status" x-text="searchError"></p>
                     @if (app()->environment('local'))
                         <div x-show="showServerTimingCommand && !$wire.isSelectingResource"
                             class="command-palette-section">
@@ -804,7 +817,7 @@
                         </template>
 
                         <template
-                            x-if="scope === 'global' && searchQuery.length >= 2 && pageResults.length === 0 && searchResults.length === 0 && filteredCreatableItems.length === 0 && !showServerTimingCommand && !$wire.isSelectingResource && !$wire.autoOpenResource && !isLoadingInitialData">
+                            x-if="scope === 'global' && !searchError && searchQuery.length >= 2 && pageResults.length === 0 && searchResults.length === 0 && filteredCreatableItems.length === 0 && !showServerTimingCommand && !$wire.isSelectingResource && !$wire.autoOpenResource && !isLoadingInitialData">
                             <div class="command-palette-empty">
                                 <p class="command-palette-empty-title">No results found</p>
                                 <p class="command-palette-empty-desc">

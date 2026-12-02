@@ -47,7 +47,6 @@ function install(root) {
     const sourceType = returning.get("source");
     if (hasSource && [...field("sourceType").options].some(option => option.value === sourceType)) {
         field("sourceType").value = sourceType;
-        if (sourceType !== "github") root.querySelector("[data-openstead-other-sources]").open = true;
     }
     const returnWorkspace = recordId.test(returning.get("workspace")) ? returning.get("workspace") : "";
     let requestedProject = returning.get("project");
@@ -59,11 +58,14 @@ function install(root) {
         requestedEnvironment ??= placement?.environment;
     }
 
-    function projectLink(workspace, project) {
+    function projectLink(workspace, project, environment) {
         const url = new URL("/projects", location.origin);
         url.searchParams.set("workspace", workspace);
         if (project) url.searchParams.set("project", project);
-        document.querySelector("[data-openstead-project-link]").href = url.href;
+        if (project && environment) url.searchParams.set("environment", environment);
+        const link = document.querySelector("[data-openstead-project-link]");
+        link.href = url.href;
+        link.textContent = project ? "Back to project" : "Back to projects";
     }
     function preferences() {
         const newProject = field("project").value === "new";
@@ -76,7 +78,7 @@ function install(root) {
         field("project").disabled = pinned;
         environment.disabled = newProject || (pinned && environments.some(({ id }) => id === requestedEnvironment));
         environment.closest("label").hidden = newProject;
-        if (overview?.selected) projectLink(overview.selected, project?.id);
+        if (overview?.selected) projectLink(overview.selected, project?.id, environment.value);
         const source = field("sourceType")?.value;
         if (hasSource) {
             githubRoot.hidden = source !== "github";
@@ -268,7 +270,7 @@ function install(root) {
         void run(() => overviewFor(field("workspace").value));
     });
     field("name").addEventListener("input", preferences);
-    for (const name of ["project", "sourceType"]) field(name)?.addEventListener("change", preferences);
+    for (const name of ["project", "environment", "sourceType"]) field(name)?.addEventListener("change", preferences);
     create.addEventListener("submit", event => {
         event.preventDefault();
         if (!configuring || loading || draft.disabled) return;

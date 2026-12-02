@@ -195,6 +195,7 @@ export function githubPicker(root, { request, post, kind, onChange, onSelect, be
                     locked("GitHub App access is unavailable here. You can still import a public Git URL.");
                 } else if (active.length) {
                     optionList(account, active.map(({ id, account: name }) => ({ name, value: id })));
+                    field("account-field").hidden = active.length === 1;
                     field("repositories").hidden = false;
                     await loadRepositories();
                 } else {
