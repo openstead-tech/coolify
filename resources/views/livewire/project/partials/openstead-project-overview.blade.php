@@ -1,4 +1,4 @@
-<div x-data="opensteadProjectPage(@js(asset('js/openstead-project-detail.js')), @js($scope))" data-openstead-project-detail wire:ignore>
+<div x-data="opensteadProjectPage(@js(asset('js/openstead-project-detail.js').'?v='.substr(sha1_file(public_path('js/openstead-project-detail.js')), 0, 12)), @js($scope))" data-openstead-project-detail wire:ignore>
     @include('livewire.project.partials.openstead-project-session')
     @include('livewire.project.partials.openstead-project-settings', ['scope' => $scope])
 
@@ -23,13 +23,14 @@
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div class="flex flex-wrap items-center gap-2">
                 <div x-show="environment" class="flex min-w-0 flex-wrap items-center gap-2">
-                    <label x-show="environments.length > 1">
+                    <label x-show="environments.length > 1" class="openstead-project-select">
                         <span class="sr-only">Environment</span>
-                        <select class="input min-w-36" x-on:change="location.assign($event.target.value)">
+                        <select class="openstead-project-field" x-on:change="location.assign($event.target.value)">
                             <template x-for="item in environments" :key="item.id">
                                 <option :value="item.href" :selected="item.id === environment?.id" x-text="item.name"></option>
                             </template>
                         </select>
+                        <x-reicon name="chevron-down" class="openstead-project-field-icon" />
                     </label>
                     <span x-show="environments.length === 1" x-text="environment?.name" class="px-1 text-sm font-medium"></span>
                     <a x-show="environmentSettingsHref" :href="environmentSettingsHref" class="rounded-md p-1.5 text-neutral-500 hover:bg-neutral-100 dark:text-fg-dim dark:hover:bg-white/5" aria-label="Environment settings">
@@ -49,11 +50,7 @@
             <x-openstead-project-views />
         </div>
 
-        <label x-show="resources.length" class="relative block sm:max-w-xs">
-            <span class="sr-only">Search services</span>
-            <x-reicon name="search" class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-neutral-400" />
-            <input x-model="search" class="input w-full pl-9!" type="search" placeholder="Search services">
-        </label>
+        <x-openstead-project-search x-show="resources.length" label="Search services" model="search" />
 
         <div x-show="resources.length" class="overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-sm dark:border-white/10 dark:bg-panel">
             <table class="w-full table-fixed text-left text-sm">

@@ -54,6 +54,7 @@ function install(root) {
     const retry = find("retry");
     const workspace = find("workspace");
     const search = find("search");
+    const clearSearch = find("search-clear");
     const login = find("login");
     const create = find("create");
     const dialog = find("dialog");
@@ -69,6 +70,7 @@ function install(root) {
 
     function render() {
         const query = search.value.trim().toLowerCase();
+        clearSearch.hidden = !search.value;
         const { groups, unassigned } = groupProjects(overview.projects, overview.services);
         const cards = element("ul", "", "grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4");
         const icon = find("card-icon").content.firstElementChild;
@@ -203,7 +205,19 @@ function install(root) {
     }
 
     retry.addEventListener("click", () => void run(() => load()));
-    search.addEventListener("input", () => render());
+    function resetSearch() {
+        search.value = "";
+        render();
+        search.focus();
+    }
+
+    search.addEventListener("input", render);
+    search.addEventListener("keydown", event => {
+        if (event.key !== "Escape" || !search.value) return;
+        event.stopPropagation();
+        resetSearch();
+    });
+    clearSearch.addEventListener("click", resetSearch);
     workspace.addEventListener("change", () => {
         const url = new URL(location.href);
         url.searchParams.set("workspace", workspace.value);

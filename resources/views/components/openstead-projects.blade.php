@@ -1,6 +1,6 @@
 @props(['dashboard' => false])
 @assets
-    <script type="module" src="{{ asset('js/openstead-projects.js') }}"></script>
+    <script type="module" src="{{ asset('js/openstead-projects.js').'?v='.substr(sha1_file(public_path('js/openstead-projects.js')), 0, 12) }}"></script>
 @endassets
 
 <section data-openstead-projects wire:ignore class="min-w-0 space-y-5" aria-labelledby="openstead-projects-title">
@@ -37,15 +37,12 @@
         <button class="button button-highlighted" type="submit">Sign in to Openstead</button>
     </form>
 
-    <div data-project-toolbar class="flex flex-wrap items-center gap-3" hidden>
-        <label data-project-workspace-field>
+    <div data-project-toolbar class="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center" hidden>
+        <x-openstead-project-search label="Search projects and services" />
+        <label data-project-workspace-field class="openstead-project-select">
             <span class="sr-only">Workspace</span>
-            <select data-project-workspace class="input min-w-40"></select>
-        </label>
-        <label class="relative w-full sm:max-w-xs">
-            <span class="sr-only">Search projects and services</span>
-            <x-reicon name="search" class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-neutral-400" />
-            <input data-project-search class="input w-full pl-9!" type="search" placeholder="Search projects and services">
+            <select data-project-workspace class="openstead-project-field"></select>
+            <x-reicon name="chevron-down" class="openstead-project-field-icon" />
         </label>
     </div>
 
