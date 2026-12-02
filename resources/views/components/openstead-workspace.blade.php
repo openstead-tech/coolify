@@ -1,5 +1,5 @@
 @assets
-    <script type="module" src="{{ asset('js/openstead-workspace.js').'?v='.substr(sha1_file(public_path('js/openstead-workspace.js')), 0, 12) }}"></script>
+    <script type="module" src="{{ asset('js/openstead-workspace.js').'?v='.substr(sha1_file(public_path('js/openstead-workspace.js')).sha1_file(public_path('js/openstead-account-settings.js')).sha1_file(public_path('js/openstead-notification-settings.js')), 0, 12) }}"></script>
 @endassets
 <section data-openstead-workspace-console wire:ignore class="application-settings-workspace w-full space-y-4">
     <header class="flex flex-wrap items-center justify-between gap-3">
@@ -40,6 +40,10 @@
         <div data-workspace-panel class="min-w-0">
             <x-openstead-team-danger-zone />
         </div>
+    @elseif (in_array(request()->query('tab'), ['profile', 'account-security', 'api-keys', 'notifications'], true))
+        <x-skeleton.form data-workspace-loading class="openstead-loading rounded-xl border border-neutral-200 bg-white p-4 dark:border-white/10 dark:bg-panel"
+            :fields="2" label="Loading workspace" />
+        <div data-workspace-panel class="min-w-0 space-y-4"></div>
     @else
         <x-skeleton.form data-workspace-loading class="openstead-loading rounded-xl border border-neutral-200 bg-white p-4 dark:border-white/10 dark:bg-panel"
             :fields="2" label="Loading workspace" />

@@ -72,16 +72,64 @@
 
 @font-face {
   font-display: swap;
-  font-family: 'Geist Mono';
+  font-family: 'Openstead Montreal';
   font-style: normal;
-  font-weight: 100 900;
-  src: url('../fonts/geist-mono-variable.woff2') format('woff2');
+  font-weight: 400;
+  src: url('../fonts/NeueMontreal-Regular.woff2') format('woff2');
 }
 
 @font-face {
   font-display: swap;
-  font-family: 'Geist Sans';
+  font-family: 'Openstead Montreal';
   font-style: normal;
-  font-weight: 100 900;
-  src: url('../fonts/geist-sans-variable.woff2') format('woff2');
+  font-weight: 500;
+  src: url('../fonts/NeueMontreal-Medium.woff2') format('woff2');
+}
+
+@font-face {
+  font-display: swap;
+  font-family: 'Openstead Montreal';
+  font-style: normal;
+  font-weight: 600 900;
+  src: url('../fonts/NeueMontreal-SemiBold.woff2') format('woff2');
+}
+
+@font-face {
+  font-display: swap;
+  font-family: 'Openstead Roobert';
+  font-style: normal;
+  font-weight: 400;
+  src: url('../fonts/Roobert-Regular.woff2') format('woff2');
+}
+
+@font-face {
+  font-display: swap;
+  font-family: 'Openstead Roobert';
+  font-style: normal;
+  font-weight: 500;
+  src: url('../fonts/Roobert-Medium.woff2') format('woff2');
+}
+
+@font-face {
+  font-display: swap;
+  font-family: 'Openstead Roobert';
+  font-style: normal;
+  font-weight: 600 900;
+  src: url('../fonts/Roobert-SemiBold.woff2') format('woff2');
+}
+
+@font-face {
+  font-display: swap;
+  font-family: 'Openstead Montreal Mono';
+  font-style: normal;
+  font-weight: 400 500;
+  src: url('../fonts/NeueMontrealMono-Regular.woff2') format('woff2');
+}
+
+@font-face {
+  font-display: swap;
+  font-family: 'Openstead Montreal Mono';
+  font-style: normal;
+  font-weight: 600 900;
+  src: url('../fonts/NeueMontrealMono-Bold.woff2') format('woff2');
 }

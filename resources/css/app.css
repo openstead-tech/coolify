@@ -18,10 +18,11 @@
 @custom-variant dark (&:where(.dark, .dark *, [data-sidebar-scheme="dark"] :is(.app-sidebar, .app-topbar-brand, .mobile-sidebar-sheet [role="dialog"]), [data-sidebar-scheme="dark"] :is(.app-sidebar, .app-topbar-brand, .mobile-sidebar-sheet [role="dialog"]) *):not(:where([data-sidebar-scheme="light"] :is(.app-sidebar, .app-topbar-brand, .mobile-sidebar-sheet [role="dialog"]), [data-sidebar-scheme="light"] :is(.app-sidebar, .app-topbar-brand, .mobile-sidebar-sheet [role="dialog"]) *)));
 
 @theme {
-    --font-sans: 'Geist Sans', Inter, sans-serif;
-    --font-mono: 'Geist Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
-    --font-geist-sans: 'Geist Sans', Inter, sans-serif;
-    --font-logs: 'Geist Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+    --font-sans: 'Openstead Montreal', Inter, sans-serif;
+    --font-mono: 'Openstead Montreal Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+    --font-heading: 'Openstead Roobert', 'Openstead Montreal', Inter, sans-serif;
+    --font-geist-sans: 'Openstead Montreal', Inter, sans-serif;
+    --font-logs: 'Openstead Montreal Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
 
     --color-base: oklch(17.3% 0 0);
     --color-warning: oklch(88.13% 0.1507 91.7);
@@ -544,6 +545,10 @@ option {
 
 button[isHighlighted]:not(:disabled) {
     @apply button-highlighted;
+}
+
+h1, h2, h3 {
+    font-family: var(--font-heading);
 }
 
 h1 {
@@ -2830,11 +2835,6 @@ html[data-theme="custom"]:not(.dark) :is(.application-settings-section, .applica
     box-shadow: var(--shadow-dropdown);
 }
 
-/* Geist centers lowercase letters 1px below the line box center. Move the icons to match. */
-.top-user-menu-panel .listbox-option svg {
-    translate: 0 1px;
-}
-
 @media (max-width: 767px) {
     /* The mobile top bar's backdrop filter makes it the containing block for
        fixed descendants. Keep this menu anchored below its trigger instead
@@ -4871,7 +4871,7 @@ html[data-theme="custom"] .logs-viewer-timestamp {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-family: var(--font-mono);
     font-size: 0.8125rem;
     font-weight: 500;
 }
@@ -5042,7 +5042,7 @@ html.dark:not([data-theme="custom"]) .runtime-log-panel .runtime-log-toolbar {
     border-bottom: 1px solid var(--runtime-log-line);
     background: #f0eff2;
     color: var(--runtime-log-muted);
-    font-family: ui-sans-serif, system-ui, sans-serif;
+    font-family: var(--font-sans);
     font-size: 0.75rem;
     font-weight: 500;
 }
@@ -5060,7 +5060,7 @@ html[data-theme="custom"] .runtime-log-columns {
     border-bottom: 1px solid var(--runtime-log-line);
     border-radius: 0;
     cursor: default;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    font-family: var(--font-mono);
     font-size: 0.8125rem;
     line-height: 1.6;
 }
@@ -5156,7 +5156,7 @@ html[data-theme="custom"] .runtime-log-columns {
     color: inherit;
     overflow-wrap: anywhere;
     white-space: pre-wrap;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    font-family: var(--font-mono);
     font-size: 0.8125rem;
     line-height: 1.6;
 }
@@ -5983,7 +5983,7 @@ a.command-palette-item:focus-visible {
     font-size: 0.625rem;
     font-weight: 500;
     line-height: 1;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-family: var(--font-mono);
 }
 
 .command-palette-item:focus .command-palette-quickcommand,
@@ -7331,5 +7331,20 @@ html.dark .project-card-stats-dot {
 
     [data-resource-actions] .split-action-caret {
         width: 2.75rem;
+    }
+}
+
+@media (pointer: coarse) {
+    .openstead-settings-dialog :is(.button, summary) {
+        min-height: 2.75rem;
+    }
+
+    .openstead-settings-dialog summary {
+        align-content: center;
+    }
+
+    .openstead-settings-dialog .input,
+    .openstead-account-section .input {
+        font-size: 1rem;
     }
 }

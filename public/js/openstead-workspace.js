@@ -1,5 +1,6 @@
 import { mutate, post, recordId, request } from "./openstead-api.js";
-import { passkeysSupported, registerPasskey, authenticatePasskey } from "./openstead-passkeys.js";
+import { renderProfile, renderSecurity, renderApiTokens } from "./openstead-account-settings.js";
+import { renderNotifications } from "./openstead-notification-settings.js";
 import { openBillingDestination, renderBilling } from "./openstead-billing.js";
 import { button, createElement, field, form, link, safeURL, table, urlFor, values } from "./openstead-ui.js";
 
@@ -340,17 +341,7 @@ function install(root) {
         if (!data.available) panel.append(note("GitHub connection is unavailable in this environment."));
     }
 
-    async function notifications() {
-        const data = await read("/notifications");
-        panel.replaceChildren(values([["Email provider", data.provider]]), table(["Subject", "Recipient", "Status", "Time", "Actions"],
-            data.items.map(item => [item.subject, item.recipient, item.status, displayDate(item.createdAt),
-                item.status === "failed" ? button("Retry", () => save("POST", "/notifications/" + item.id + "/retry", {}, notifications, "Retry queued.")) : "—"
-            ]), "No notifications yet."),
-        button("Send test email", () => {
-            if (confirm("Queue a test email to your account address?"))
-                save("POST", "/notifications/test", {}, notifications, "Test email queued.");
-        }, { primary: true }));
-    }
+    const notifications = () => renderNotifications({ panel, status, workspace, admin, query, path, read, run, refresh: notifications });
 
     async function sharedVariables() {
         const environmentId = query.get("environment");
@@ -423,7 +414,9 @@ function install(root) {
         const settings = [field("name", "Name", { value: record?.name, required: true })];
         if (!record && kinds.length > 1) settings.push(field("kind", "Type", { value: kinds[0][0], options: kinds }));
         if (!["private-links", "dedicated-ips"].includes(tab)) {
-            settings.push(field("endpoint", "Endpoint URL", { value: config.endpoint, type: "url", required: true }));
+            const endpoint = field("endpoint", "Endpoint URL", { value: config.endpoint, type: "url", required: !record || !record.hasSecret });
+            if (record && !config.endpoint) endpoint.lastElementChild.placeholder = "Leave blank to keep the current endpoint";
+            settings.push(endpoint);
         }
         if (tab === "registry") settings.push(field("username", "Username", { value: config.username, required: true }),
             field("password", "Credential", { type: "password", required: !record }));
@@ -438,7 +431,7 @@ function install(root) {
         panel.append(heading(record ? record.name : "Add integration"), form(settings, "Save", ({ name, kind, ...fields }) => void run(async () => {
             if ("port" in fields) fields.port = Number(fields.port);
             if ("events" in fields) fields.events = fields.events.split(",").map(value => value.trim()).filter(Boolean);
-            for (const key of ["password", "secret", "authorization"]) if (fields[key] === "") delete fields[key];
+            for (const key of ["password", "secret", "authorization", "endpoint"]) if (fields[key] === "") delete fields[key];
             const result = await mutate(record ? "PATCH" : "POST", path + "/integrations" + (record ? "/" + record.id : ""),
                 { name, kind: record?.kind ?? kind ?? kinds[0][0], configuration: fields });
             await integrations();
@@ -568,114 +561,8 @@ function install(root) {
 
     }
 
-    async function profile() {
-        const { profile: account } = await request("/api/v1/profile");
-        panel.replaceChildren(values([["Email address", account.email]]), form([
-            field("name", "Name", { value: account.name, required: true }),
-            field("timezone", "Time zone", { value: account.preferences.timezone, required: true }),
-            field("deployNotifications", "Deployment emails", { value: account.preferences.deployNotifications,
-                options: [["all", "All"], ["failure", "Failures"], ["none", "None"]] }),
-        ], "Save", ({ name, ...preferences }) => void run(async () => {
-            await mutate("PATCH", "/api/v1/profile", { name, preferences });
-            await profile();
-            status.textContent = "Profile saved.";
-        })), link("Account Security", href("account-security")));
-    }
-
-    async function accountSecurity() {
-        const auth = "/api/auth/browser/v1";
-        const [authenticators, sessions, account] = await Promise.all([
-            request(auth + "/account/authenticators"), request(auth + "/auth/sessions"), request("/api/v1/profile"),
-        ]);
-        panel.replaceChildren(heading("Sign-in methods"), table(["Method", "Name"], (authenticators.data ?? []).map(item =>
-            [item.type, item.name]), "No additional authenticators configured."), heading("Active sessions"),
-        table(["Browser", "Last seen", "Actions"], (sessions.data ?? []).map(item => [
-            item.user_agent, displayDate((item.last_seen_at ?? item.created_at) * 1000),
-            item.is_current ? "Current session" : button("Revoke", () => {
-                if (confirm("Revoke this sign-in session?")) void run(async () => {
-                    await mutate("DELETE", auth + "/auth/sessions", { sessions: [item.id] });
-                    await accountSecurity();
-                    status.textContent = "Session revoked.";
-                });
-            }),
-        ])));
-        const passwords = [field("new_password", "New password", { type: "password", required: true })];
-        if (account.profile.hasPassword) passwords.unshift(field("current_password", "Current password", { type: "password", required: true }));
-        const enrolled = (authenticators.data ?? []).some(item => item.type === "totp");
-        const setup = createElement("div", null, "space-y-3");
-        const generateCodes = async () => {
-            const result = await request(auth + "/account/authenticators/recovery-codes");
-            const codes = result.data?.unused_codes ?? [];
-            setup.replaceChildren(heading("Recovery codes"), createElement("pre", codes.join("\n"), "whitespace-pre-wrap"),
-                button("Hide", () => setup.replaceChildren()));
-        };
-        function securityAction(action, reauthenticated = false) {
-            void run(async () => {
-                try {
-                    await action();
-                } catch (failure) {
-                    if (reauthenticated || failure.status !== 401 || !failure.meta?.is_authenticated) throw failure;
-                    const method = account.profile.hasPassword ? "password" : "code";
-                    setup.replaceChildren(heading("Confirm your identity"), form([
-                        field(method, method === "password" ? "Password" : "Verification code",
-                            { type: "password", required: true }),
-                    ], "Confirm", data => securityAction(async () => {
-                        const suffix = method === "password" ? "/auth/reauthenticate" : "/auth/2fa/reauthenticate";
-                        await post(auth + suffix, data);
-                        setup.replaceChildren();
-                        await action();
-                    }, true)));
-                    if (passkeysSupported() && (authenticators.data ?? []).some(item => item.type === "webauthn")) {
-                        setup.append(button("Confirm with a passkey", () => securityAction(async () => {
-                            await authenticatePasskey("reauthenticate");
-                            setup.replaceChildren();
-                            await action();
-                        }, true)));
-                    }
-                }
-            });
-        }
-        panel.append(heading("Two-factor authentication"), note(enrolled ? "Authenticator app enabled." : "Authenticator app is off."), setup);
-        if (enrolled) {
-            panel.append(button("Show recovery codes", () => securityAction(generateCodes)), button("Disable authenticator app", () => {
-                if (confirm("Disable authenticator app sign-in?")) securityAction(async () => {
-                    await mutate("DELETE", auth + "/account/authenticators/totp");
-                    await accountSecurity();
-                });
-            }));
-        } else {
-            panel.append(button("Set up authenticator app", () => securityAction(async () => {
-                let result;
-                try {
-                    result = await request(auth + "/account/authenticators/totp");
-                } catch (failure) {
-                    if (failure.status !== 404 || !failure.meta?.secret) throw failure;
-                    result = failure;
-                }
-                setup.replaceChildren(values([["Enter this key in your authenticator app", result.meta.secret]]),
-                    form([field("code", "Six-digit code", { required: true })], "Enable",
-                        data => securityAction(async () => {
-                            await post(auth + "/account/authenticators/totp", data);
-                            await accountSecurity();
-                            status.textContent = "Two-factor authentication enabled.";
-                        })), button("Cancel", () => setup.replaceChildren()));
-            })));
-        }
-        if (passkeysSupported()) {
-            panel.append(heading("Passkeys"), form([field("name", "Passkey name", { required: true })], "Add passkey",
-                ({ name }) => securityAction(async () => {
-                    await registerPasskey(name);
-                    await accountSecurity();
-                    status.textContent = "Passkey added.";
-                })));
-        }
-        panel.append(heading(account.profile.hasPassword ? "Change password" : "Set password"), form(
-            passwords, "Update password", data => void run(async () => {
-                await post(auth + "/account/password/change", data);
-                await accountSecurity();
-                status.textContent = "Password updated.";
-            })));
-    }
+    const profile = () => renderProfile(panel, run, status, href("account-security"));
+    const accountSecurity = () => renderSecurity(panel, status);
 
     function help() {
         panel.replaceChildren(table(["Documentation", ""], [
@@ -689,28 +576,7 @@ function install(root) {
         ].map(([title, page]) => [title, link("Read guide", "https://docs.openstead.tech" + page)])));
     }
 
-    async function apiKeys() {
-        const endpoint = "/api/v1/account/api-keys";
-        const { keys } = await request(endpoint);
-        panel.replaceChildren(table(["Name", "Prefix", "Scope", "Expires", "Actions"],
-            keys.filter(key => key.workspaceId === workspace.id).map(item => [
-                item.name, item.prefix, item.scope, displayDate(item.expiresAt),
-                button("Revoke", () => {
-                    if (confirm(`Revoke ${item.name}?`)) void run(async () => {
-                        await mutate("DELETE", endpoint + "/" + item.id);
-                        await apiKeys();
-                    });
-                }),
-            ]), "No API tokens in this workspace."), form([
-            field("name", "Token name", { required: true }),
-            field("scope", "Scope", { value: "read", options: writable ? [["read", "Read"], ["write", "Write"]] : [["read", "Read"]] }),
-            field("expiresDays", "Expires in days", { value: 30, type: "number", required: true }),
-        ], "Create token", data => void run(async () => {
-            const { token } = await post(endpoint, { ...data, expiresDays: Number(data.expiresDays), workspaceId: workspace.id });
-            await apiKeys();
-            panel.prepend(values([["Copy the token now", token]]));
-        })));
-    }
+    const apiKeys = () => renderApiTokens(panel, status, workspace, writable);
 
     const sections = new Map(Object.entries({
         settings, billing, "workspace-danger": workspaceDanger, members, activity, usage, analytics: monitoring, security: monitoring, github,
