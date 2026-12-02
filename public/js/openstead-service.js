@@ -725,7 +725,7 @@ function install(root) {
             role = overview.workspace.role;
             const project = overview.projects.find(item => item.id === service.projectId);
             const env = project?.environments.find(item => item.id === service.environmentId);
-            writable = role !== "viewer" && (!env?.protected || ["admin", "owner"].includes(role));
+            writable = details.permissions?.write ?? (role !== "viewer" && (!env?.protected || ["admin", "owner"].includes(role)));
             workerOnline = capabilities.deployments && capabilities.workerOnline;
             signIn.hidden = true;
             const projectQuery = { workspace: workspaceId, ...(project && { project: project.id }) };
@@ -750,7 +750,7 @@ function install(root) {
             const tabs = new Map([
                 ["general", ["General", general]], ["environment", ["Environment Variables", environment]],
                 ["secret-files", ["Secret Files", () => environment({ files: true })]],
-                ["events", ["Activity", events]], ["danger", ["Danger Zone", danger]],
+                ["events", ["Activity", events]],
                 ["usage", ["Usage", usage]],
                 ["deployments", ["Deployments", deployments]],
                 ["logs", ["Runtime Logs", () => logs("logs")]], ["build-logs", ["Build Logs", () => logs("build-logs")]],
@@ -771,6 +771,7 @@ function install(root) {
             if (["web", "static", "worker", "cron"].includes(service.kind)) tabs.set("security", ["Security", security]);
             if (["web", "private"].includes(service.kind) || service.configuration.repository) tabs.set("advanced", ["Advanced", advanced]);
             if (website.has(service.kind) && service.configuration.repository) tabs.set("previews", ["Preview Deployments", previews]);
+            if (writable) tabs.set("danger", ["Danger Zone", danger]);
             if (writable && ["web", "private", "worker", "postgres", "mysql", "redis"].includes(service.kind))
                 tabs.set("terminal", ["Terminal", terminal]);
             const requested = query.get("tab") === "compute" ? "usage" : query.get("tab");

@@ -12,7 +12,10 @@ function workspaces() {
     return workspacesRequest;
 }
 
-function workspaceHref(id) {
+const adminTabs = new Set(["billing", "notifications", "webhooks", "observability", "registry", "private-links", "dedicated-ips"]);
+const isAdmin = role => role === "owner" || role === "admin";
+
+function workspaceHref(id, role) {
     const path = location.pathname;
     const target = new URL(path === "/projects" || path === "/dashboard/canvas" ? path : "/", location.origin);
     const current = new URLSearchParams(location.search);
@@ -21,7 +24,7 @@ function workspaceHref(id) {
         if (tab !== "new-team") {
             target.pathname = path;
             target.searchParams.set("step", "openstead-workspace");
-            target.searchParams.set("tab", tab);
+            target.searchParams.set("tab", adminTabs.has(tab) && !isAdmin(role) ? "settings" : tab);
         }
     }
     target.searchParams.set("workspace", id);
@@ -42,14 +45,16 @@ function install(menu) {
         feedback.textContent = "Loading workspaces";
         try {
             const entries = (await workspaces()).filter(({ id }) => recordId.test(id));
-            const selected = requested ? entries.find(({ id }) => id === requested) : entries[0];
+            if (!menu.isConnected) return;
+            const selected = recordId.test(requested) ? entries.find(({ id }) => id === requested) : entries[0];
+            document.documentElement.dataset.opensteadWorkspaceRole = selected?.role || "";
             label.textContent = selected?.name || "Workspaces";
             initial.textContent = selected?.name?.trim().charAt(0).toUpperCase() || "O";
             if (selected) trigger.setAttribute("aria-label", `Switch workspace, current workspace ${selected.name}`);
-            options.replaceChildren(...entries.map(({ id, name }) => {
+            options.replaceChildren(...entries.map(({ id, name, role }) => {
                 const link = document.createElement("a");
                 const text = document.createElement("span");
-                link.href = id === selected?.id ? location.pathname + location.search : workspaceHref(id);
+                link.href = id === selected?.id ? location.pathname + location.search : workspaceHref(id, role);
                 link.className = "listbox-option min-h-10 w-full";
                 text.className = "min-w-0 flex-1 truncate";
                 text.textContent = name;
@@ -102,6 +107,10 @@ document.addEventListener("pointerdown", event => {
     document.querySelectorAll(`${selector}[open]`).forEach(menu => {
         if (!menu.contains(event.target)) menu.open = false;
     });
+});
+document.addEventListener("livewire:navigating", () => {
+    delete document.documentElement.dataset.opensteadWorkspaceRole;
+    workspacesRequest = null;
 });
 document.addEventListener("livewire:navigated", mount);
 mount();

@@ -1690,9 +1690,7 @@ html[data-theme="custom"] textarea:disabled {
 .auth-shell {
     min-height: 100dvh;
     display: flex;
-    background:
-        radial-gradient(circle at 50% 0%, color-mix(in oklab, var(--color-coollabs) 9%, transparent), transparent 34rem),
-        var(--coollabs-canvas);
+    background: var(--coollabs-canvas);
     color: #171717;
 }
 
@@ -7347,4 +7345,14 @@ html.dark .project-card-stats-dot {
     .openstead-account-section .input {
         font-size: 1rem;
     }
+}
+
+/* Managed canvases inherit the dashboard artwork in either navigation layout. */
+[data-openstead-backdrop] [data-mode="openstead"] :is([data-ec-root], [data-ec-viewport]) {
+    background-image: none !important;
+}
+
+/* Only the current Openstead workspace membership can expose admin navigation. */
+html:not([data-openstead-workspace-role="owner"], [data-openstead-workspace-role="admin"]) [data-workspace-nav-access="admin"] {
+    display: none;
 }

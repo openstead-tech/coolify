@@ -130,11 +130,11 @@
                     'Infrastructure' => [
                         ['label' => 'Integrations', 'icon' => 'integrations', 'visible' => $teamWide, 'children' => [
                             ['label' => 'GitHub', 'icon' => 'sources', 'href' => $opensteadPage('github'), 'active' => $opensteadActive('github'), 'navigate' => false],
-                            ['label' => 'Webhooks', 'icon' => 'webhook', 'href' => $opensteadPage('webhooks'), 'active' => $opensteadActive('webhooks'), 'navigate' => false],
-                            ['label' => 'Log & Metrics Drains', 'icon' => 'graph', 'href' => $opensteadPage('observability'), 'active' => $opensteadActive('observability'), 'navigate' => false],
-                            ['label' => 'Private Links', 'icon' => 'link', 'href' => $opensteadPage('private-links'), 'active' => $opensteadActive('private-links'), 'navigate' => false],
-                            ['label' => 'Dedicated IPs', 'icon' => 'network', 'href' => $opensteadPage('dedicated-ips'), 'active' => $opensteadActive('dedicated-ips'), 'navigate' => false],
-                            ['label' => 'Registries', 'icon' => 'layers', 'href' => $opensteadPage('registry'), 'active' => $opensteadActive('registry'), 'navigate' => false, 'visible' => auth()->user()?->isAdmin()],
+                            ['label' => 'Webhooks', 'icon' => 'webhook', 'href' => $opensteadPage('webhooks'), 'active' => $opensteadActive('webhooks'), 'navigate' => false, 'workspaceAccess' => 'admin'],
+                            ['label' => 'Log & Metrics Drains', 'icon' => 'graph', 'href' => $opensteadPage('observability'), 'active' => $opensteadActive('observability'), 'navigate' => false, 'workspaceAccess' => 'admin'],
+                            ['label' => 'Private Links', 'icon' => 'link', 'href' => $opensteadPage('private-links'), 'active' => $opensteadActive('private-links'), 'navigate' => false, 'workspaceAccess' => 'admin'],
+                            ['label' => 'Dedicated IPs', 'icon' => 'network', 'href' => $opensteadPage('dedicated-ips'), 'active' => $opensteadActive('dedicated-ips'), 'navigate' => false, 'workspaceAccess' => 'admin'],
+                            ['label' => 'Registries', 'icon' => 'layers', 'href' => $opensteadPage('registry'), 'active' => $opensteadActive('registry'), 'navigate' => false, 'workspaceAccess' => 'admin', 'visible' => !$native || auth()->user()?->isAdmin()],
                             ['label' => 'Object Storage', 'icon' => 'storages', 'href' => $opensteadPage('storage'), 'active' => $opensteadActive('storage'), 'navigate' => false],
                         ]],
                         ['label' => 'Shared Variables', 'icon' => 'variables', 'href' => $opensteadPage('env-groups'), 'active' => $opensteadActive('env-groups'), 'navigate' => false],
@@ -147,12 +147,12 @@
                         ['label' => 'Team', 'icon' => 'teams', 'visible' => $teamWide, 'children' => [
                             ['label' => 'General', 'icon' => 'settings', 'href' => $opensteadPage('settings'), 'active' => $opensteadActive('settings'), 'navigate' => false],
                             ['label' => 'Members', 'icon' => 'teams', 'href' => $opensteadPage('members'), 'active' => $opensteadActive('members'), 'navigate' => false],
-                            ['label' => 'Billing', 'icon' => 'subscription', 'href' => $opensteadPage('billing'), 'active' => $opensteadActive('billing'), 'navigate' => false],
-                            ['label' => 'Audit log', 'icon' => 'time-back', 'href' => $opensteadPage('activity'), 'active' => $opensteadActive('activity'), 'navigate' => false, 'visible' => auth()->user()?->isAdminOfTeam(currentTeam()->id)],
+                            ['label' => 'Billing', 'icon' => 'subscription', 'href' => $opensteadPage('billing'), 'active' => $opensteadActive('billing'), 'navigate' => false, 'workspaceAccess' => 'admin'],
+                            ['label' => 'Audit log', 'icon' => 'time-back', 'href' => $opensteadPage('activity'), 'active' => $opensteadActive('activity'), 'navigate' => false, 'visible' => !$native || auth()->user()?->isAdminOfTeam(currentTeam()->id)],
                             ['label' => 'Image Scanning', 'icon' => 'shield-alert', 'href' => route('team.image-scanning'), 'active' => request()->is('team/image-scanning'), 'visible' => $native],
                             ['label' => 'Danger Zone', 'icon' => 'danger', 'href' => $opensteadPage('workspace-danger'), 'active' => $opensteadActive('workspace-danger'), 'navigate' => false, 'sectionStart' => true],
                         ]],
-                        ['label' => 'Notifications', 'icon' => 'notifications', 'href' => $opensteadPage('notifications'), 'active' => $opensteadActive('notifications'), 'navigate' => false, 'visible' => $teamWide],
+                        ['label' => 'Notifications', 'icon' => 'notifications', 'href' => $opensteadPage('notifications'), 'active' => $opensteadActive('notifications'), 'navigate' => false, 'workspaceAccess' => 'admin', 'visible' => $teamWide],
                         ['label' => 'Profile', 'icon' => 'profile', 'href' => $opensteadPage('profile'), 'active' => $opensteadActive('profile'), 'navigate' => false],
                         ...(!$native ? [['label' => 'API Tokens', 'icon' => 'keys', 'href' => $opensteadPage('api-keys'), 'active' => $opensteadActive('api-keys'), 'navigate' => false]] : []),
                         ['label' => 'Keys & Tokens', 'icon' => 'keys', 'visible' => $native, 'children' => [
@@ -233,8 +233,9 @@
                             @if ($child['sectionStart'] ?? false)
                                 <li class="my-2 border-t border-neutral-200 dark:border-white/[0.06]" aria-hidden="true"></li>
                             @endif
-                            <li>
-                                <a title="{{ $child['label'] }}" href="{{ $child['href'] }}" {{ wireNavigate() }}
+                            <li @if (!$native && isset($child['workspaceAccess'])) data-workspace-nav-access="{{ $child['workspaceAccess'] }}" @endif>
+                                <a title="{{ $child['label'] }}" href="{{ $child['href'] }}"
+                                    @if ($child['navigate'] ?? true) {{ wireNavigate() }} @endif
                                     @if ($child['active']) aria-current="page" @endif
                                     @class(['menu-item', 'menu-item-active' => $child['active']])
                                     :class="collapsed && 'lg:justify-center lg:px-0'">
@@ -282,7 +283,7 @@
                         {{ $sectionLabel }}</li>
                 @endunless
                 @foreach ($sectionItems as $item)
-                    <li>
+                    <li @if (!$native && isset($item['workspaceAccess'])) data-workspace-nav-access="{{ $item['workspaceAccess'] }}" @endif>
                         {{-- A parent entry is a button, not a link: wire:navigate would start a page load on mouse down. --}}
                         @isset($item['children'])
                             <button type="button" title="{{ $item['label'] }}" @click="submenu = @js($item['label']); navSwap = 'forward'"

@@ -398,6 +398,10 @@ function install(root) {
     }
 
     async function integrations() {
+        if (!admin) {
+            panel.replaceChildren(heading(labels[tab]), note("Workspace owners and admins can configure these integrations."));
+            return;
+        }
         const kinds = integrationKinds[tab];
         const { integrations: records } = await read("/integrations");
         const filtered = records.filter(record => kinds.some(([kind]) => kind === record.kind));
