@@ -25,6 +25,8 @@ function install(root) {
     const draft = create.querySelector('[value="save"]');
     const deploy = create.querySelector('[value="deploy"]');
     let workerOnline = false;
+    let buildsAvailable = false;
+    let githubStatus = "";
     const firstHeading = heading.textContent;
     let configuring = !hasSource;
     let overview;
@@ -113,8 +115,13 @@ function install(root) {
             root.querySelector("[data-openstead-branch]").hidden = source !== "github";
         }
         draft.disabled = loading || (!newProject && !environments.length) || (source === "github" && !github.source);
-        deploy.disabled = draft.disabled || !workerOnline;
-        deploy.hidden = !workerOnline;
+        const sourceAvailable = !hasSource || source === "image" || buildsAvailable;
+        deploy.disabled = draft.disabled || !workerOnline || !sourceAvailable;
+        deploy.hidden = !workerOnline || !sourceAvailable;
+        if (workerOnline) {
+            const sourceStatus = sourceAvailable ? "" : "Repository and ZIP builds are unavailable. Choose Docker Image to deploy now.";
+            status.textContent = [sourceStatus, githubStatus].filter(Boolean).join(" ");
+        }
     }
 
     function showSource() {
@@ -195,10 +202,11 @@ function install(root) {
             }
             const { capabilities } = await request("/api/v1/catalog");
             workerOnline = capabilities.deployments && capabilities.workerOnline;
+            buildsAvailable = capabilities.builds;
             status.textContent = workerOnline ? "" : "Managed deployments are currently unavailable. You can save a draft.";
             const githubResult = overview.selected === returnWorkspace && returning.get("github");
-            if (githubResult === "connected") status.textContent = [status.textContent, "GitHub connected."].filter(Boolean).join(" ");
-            if (githubResult === "cancelled") status.textContent = [status.textContent, "GitHub connection cancelled."].filter(Boolean).join(" ");
+            githubStatus = { connected: "GitHub connected.", cancelled: "GitHub connection cancelled." }[githubResult] ?? "";
+            status.textContent = [status.textContent, githubStatus].filter(Boolean).join(" ");
             preferences();
             create.hidden = false;
             root.querySelector("[data-openstead-workspace]").hidden = writable.length === 1 || !!requestedProject;
@@ -272,7 +280,7 @@ function install(root) {
         event.preventDefault();
         if (!configuring || loading || draft.disabled) return;
         const deployNow = event.submitter === deploy;
-        if (deployNow && !workerOnline) return;
+        if (deployNow && (!workerOnline || (hasSource && field("sourceType").value !== "image" && !buildsAvailable))) return;
         const form = Object.fromEntries(new FormData(create));
         const variables = Array.from(variableRows?.children ?? [], row => ({
             key: row.querySelector("[data-variable-key]").value,
