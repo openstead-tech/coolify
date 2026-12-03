@@ -9,6 +9,7 @@
         <x-skeleton.table :rows="3" flush />
     </div>
 </div>
+<button x-cloak x-show="!loading && !ready && !needsLogin" type="button" x-on:click="init()" class="button">Retry loading project</button>
 <form x-cloak x-show="needsLogin" x-on:submit.prevent="signIn($el)" class="max-w-sm space-y-3">
     <x-forms.input name="email" type="email" label="Openstead email" aria-label="Openstead email" autocomplete="username" required />
     <x-forms.input name="password" type="password" label="Password" aria-label="Password" autocomplete="current-password" required />
@@ -19,8 +20,12 @@
     function opensteadProjectPage(moduleUrl, scope) {
         return {
             init() {
+                this.loading = true;
                 import(moduleUrl).then(({ initializeProjectPage }) => initializeProjectPage(this, scope))
-                    .catch(() => { this.error = 'The project page could not load. Refresh to try again.'; this.loading = false; });
+                    .catch(() => {
+                        this.loading = false;
+                        window.toast?.('The project page could not load. Try again.', { type: 'danger' });
+                    });
             },
             loading: true,
             ready: false,

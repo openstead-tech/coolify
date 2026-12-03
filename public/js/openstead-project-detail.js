@@ -16,9 +16,11 @@ export function initializeProjectPage(page, scope) {
     page.editing = params.get('settings') === scope;
     let workspacePath;
     let projectsHref;
+    let running = false;
 
     async function run(action) {
-        if (page.loading) return;
+        if (running) return;
+        running = true;
         page.loading = true;
         try {
             await action();
@@ -27,6 +29,7 @@ export function initializeProjectPage(page, scope) {
             if (!page.needsLogin) notify(failure.message, "danger");
         } finally {
             page.loading = false;
+            running = false;
         }
     }
 
