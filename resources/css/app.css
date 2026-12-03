@@ -18,11 +18,11 @@
 @custom-variant dark (&:where(.dark, .dark *, [data-sidebar-scheme="dark"] :is(.app-sidebar, .app-topbar-brand, .mobile-sidebar-sheet [role="dialog"]), [data-sidebar-scheme="dark"] :is(.app-sidebar, .app-topbar-brand, .mobile-sidebar-sheet [role="dialog"]) *):not(:where([data-sidebar-scheme="light"] :is(.app-sidebar, .app-topbar-brand, .mobile-sidebar-sheet [role="dialog"]), [data-sidebar-scheme="light"] :is(.app-sidebar, .app-topbar-brand, .mobile-sidebar-sheet [role="dialog"]) *)));
 
 @theme {
-    --font-sans: 'Clash Display', 'Openstead Montreal', Inter, sans-serif;
-    --font-mono: 'Openstead Montreal Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+    --font-sans: 'Geist Sans', Inter, ui-sans-serif, system-ui, sans-serif;
+    --font-mono: 'Geist Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
     --font-heading: var(--font-sans);
     --font-geist-sans: var(--font-sans);
-    --font-logs: 'Openstead Montreal Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+    --font-logs: var(--font-mono);
 
     --color-base: oklch(17.3% 0 0);
     --color-warning: oklch(88.13% 0.1507 91.7);

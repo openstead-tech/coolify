@@ -72,73 +72,16 @@
 
 @font-face {
   font-display: swap;
-  font-family: 'Openstead Montreal';
+  font-family: 'Geist Sans';
   font-style: normal;
-  font-weight: 400;
-  src: url('../fonts/NeueMontreal-Regular.woff2') format('woff2');
+  font-weight: 100 900;
+  src: url('/vendor/geist/geist-sans-variable.woff2') format('woff2');
 }
 
 @font-face {
   font-display: swap;
-  font-family: 'Openstead Montreal';
+  font-family: 'Geist Mono';
   font-style: normal;
-  font-weight: 500;
-  src: url('../fonts/NeueMontreal-Medium.woff2') format('woff2');
-}
-
-@font-face {
-  font-display: swap;
-  font-family: 'Openstead Montreal';
-  font-style: normal;
-  font-weight: 600 900;
-  src: url('../fonts/NeueMontreal-SemiBold.woff2') format('woff2');
-}
-
-@font-face {
-  font-display: swap;
-  font-family: 'Openstead Roobert';
-  font-style: normal;
-  font-weight: 400;
-  src: url('../fonts/Roobert-Regular.woff2') format('woff2');
-}
-
-@font-face {
-  font-display: swap;
-  font-family: 'Openstead Roobert';
-  font-style: normal;
-  font-weight: 500;
-  src: url('../fonts/Roobert-Medium.woff2') format('woff2');
-}
-
-@font-face {
-  font-display: swap;
-  font-family: 'Openstead Roobert';
-  font-style: normal;
-  font-weight: 600 900;
-  src: url('../fonts/Roobert-SemiBold.woff2') format('woff2');
-}
-
-@font-face {
-  font-display: swap;
-  font-family: 'Openstead Montreal Mono';
-  font-style: normal;
-  font-weight: 400 500;
-  src: url('../fonts/NeueMontrealMono-Regular.woff2') format('woff2');
-}
-
-@font-face {
-  font-display: swap;
-  font-family: 'Openstead Montreal Mono';
-  font-style: normal;
-  font-weight: 600 900;
-  src: url('../fonts/NeueMontrealMono-Bold.woff2') format('woff2');
-}
-
-/* Variable webfont served by Fontshare. */
-@font-face {
-  font-family: 'Clash Display';
-  src: url('https://cdn.fontshare.com/wf/DK2FOA46SRWJ5HXWWU5TK4N4CMHYD236/FPEAXZZSH5L2K5MTJFRIWD2MC32IJMN3/THOOS4VOCKT7H2XEB27NQDYM2NYS4AAR.woff2') format('woff2');
-  font-weight: 200 700;
-  font-style: normal;
-  font-display: swap;
+  font-weight: 100 900;
+  src: url('../fonts/geist-mono-variable.woff2') format('woff2');
 }
