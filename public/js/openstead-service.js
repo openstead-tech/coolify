@@ -281,6 +281,45 @@ function install(root) {
         ]));
     }
 
+    function deploymentDiagnosis() {
+        const status = note("");
+        status.setAttribute("role", "status");
+        const output = createElement("div", null, "space-y-3");
+        output.hidden = true;
+        const trigger = button("Diagnose failure", async () => {
+            trigger.disabled = true;
+            status.textContent = "Checking deployment evidence…";
+            try {
+                const { diagnosis } = await read(`/deploys/${releaseId}/diagnosis`);
+                const category = {
+                    application: "Application",
+                    configuration: "Configuration",
+                    platform: "Openstead infrastructure",
+                    unknown: "Cause uncertain",
+                }[diagnosis.category];
+                output.replaceChildren(note(category), title(diagnosis.summary));
+                if (diagnosis.evidence) {
+                    const { source, logId, message } = diagnosis.evidence;
+                    const excerpt = createElement("pre", message,
+                        "max-h-48 overflow-auto whitespace-pre-wrap wrap-anywhere rounded-lg border border-neutral-200 p-3 text-sm dark:border-white/10");
+                    excerpt.tabIndex = 0;
+                    output.append(note(logId ? `${source} log · Line ${logId}` : source), excerpt);
+                }
+                output.append(title(diagnosis.setting ?? "Next step"), createElement("p", diagnosis.nextStep, "text-sm"));
+                output.hidden = false;
+                status.textContent = "Diagnosis ready.";
+                trigger.textContent = "Refresh diagnosis";
+            } catch (error) {
+                status.textContent = error.message || "Could not load the diagnosis. Try again.";
+            } finally {
+                trigger.disabled = false;
+            }
+        });
+        const card = settingsCard("Deployment diagnosis", "deployment-diagnosis", trigger, status, output);
+        card.hidden = true;
+        return card;
+    }
+
     async function deployments() {
         const cursor = query.get("cursor");
         const data = await read(cursor ? urlFor("/deploys", { cursor }) : "/deploys");
@@ -301,7 +340,10 @@ function install(root) {
                     <a data-deployment-open class="button" target="_blank" rel="noopener noreferrer" hidden>Open app</a>
                 </section>`;
             const release = panel.firstElementChild;
-            watchDeployment(release, { workspaceId, serviceId, deploymentId: releaseId, request });
+            const diagnosis = deploymentDiagnosis();
+            release.append(diagnosis);
+            watchDeployment(release, { workspaceId, serviceId, deploymentId: releaseId, request,
+                onStatus: status => { diagnosis.hidden = status !== "failed"; } });
             panel.append(link("Build logs for this deployment", href("build-logs", { deployment: releaseId })));
             if (writable && workerOnline) {
                 const { deployment } = await read("/deploys/" + releaseId);
@@ -357,6 +399,14 @@ function install(root) {
             output.textContent = lines.join("\n") || data.reason || "No matching log lines.";
         }
         await refresh();
+        if (tab === "build-logs" && releaseId) {
+            const { deployment } = await read("/deploys/" + releaseId);
+            if (deployment.status === "failed") {
+                const diagnosis = deploymentDiagnosis();
+                diagnosis.hidden = false;
+                panel.insertBefore(diagnosis, output);
+            }
+        }
     }
 
     async function domains() {

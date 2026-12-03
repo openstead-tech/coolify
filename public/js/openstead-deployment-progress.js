@@ -14,7 +14,7 @@ const labels = {
 };
 const failureLabels = { application: "Application failure", platform: "Platform failure", unknown: "Deployment failure" };
 
-export function watchDeployment(panel, { workspaceId, serviceId, deploymentId, request }) {
+export function watchDeployment(panel, { workspaceId, serviceId, deploymentId, request, onStatus }) {
     const path = `/api/v1/workspaces/${workspaceId}/services/${serviceId}`;
     const state = panel.querySelector("[data-deployment-state]");
     const detail = panel.querySelector("[data-deployment-detail]");
@@ -35,6 +35,7 @@ export function watchDeployment(panel, { workspaceId, serviceId, deploymentId, r
         try {
             const { deployment } = await request(path + "/deploys/" + deploymentId);
             state.textContent = labels[deployment.status] ?? deployment.status;
+            onStatus?.(deployment.status);
             const reason = deployment.failure?.message || deployment.error;
             detail.textContent = deployment.status === "failed" && reason
                 ? [failureLabels[deployment.failure?.source], reason].filter(Boolean).join(" · ")

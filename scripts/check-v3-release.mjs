@@ -32,6 +32,10 @@ async function checkGateway() {
     assert.equal((await get(new URL('/site.webmanifest', origin))).status, 200, 'Dashboard assets');
     assert.equal((await get(new URL('/login', origin), { method: 'POST' })).status, 403, 'Native login');
     assert.equal((await get(new URL('/openstead-api/api/v1/catalog', origin))).status, 401, 'Managed API authentication');
+    const fixtureId = '00000000-0000-4000-8000-000000000001';
+    const diagnosis = new URL(`/openstead-api/api/v1/workspaces/${fixtureId}/services/${fixtureId}/deploys/${fixtureId}/diagnosis`, origin);
+    assert.equal((await get(diagnosis)).status, 401, 'Deployment diagnosis requires authentication');
+    assert.equal((await get(diagnosis, { method: 'POST' })).status, 403, 'Deployment diagnosis is read-only');
     console.log('Customer gateway checks passed.');
 }
 
