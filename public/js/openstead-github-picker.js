@@ -10,8 +10,12 @@ export function githubPicker(root, { request, post, kind, onChange, onSelect, be
     const list = field("list");
     const previous = field("previous");
     const next = field("next");
+    const installations = field("installations");
+    const installation = field("installation");
+    const bind = field("bind");
     const moreBranches = form.querySelector("[data-github-more-branches]");
     let workspace;
+    let workspaceRole;
     let canConnect;
     let identity;
     let repositories = [];
@@ -150,6 +154,24 @@ export function githubPicker(root, { request, post, kind, onChange, onSelect, be
         }
     });
 
+    bind.addEventListener("click", async () => {
+        if (!installation.value) return;
+        const selectedWorkspace = workspace;
+        const selectedRole = workspaceRole;
+        bind.disabled = true;
+        try {
+            await post(endpoint() + "/bind", { installationId: installation.value });
+            if (workspace === selectedWorkspace) {
+                workspace = null;
+                await picker.load(selectedWorkspace, selectedRole);
+            }
+        } catch (error) {
+            failure(error);
+        } finally {
+            bind.disabled = false;
+        }
+    });
+
     account.addEventListener("change", () => {
         page = 1;
         void loadRepositories().catch(failure);
@@ -167,7 +189,7 @@ export function githubPicker(root, { request, post, kind, onChange, onSelect, be
     });
     moreBranches.addEventListener("click", () => { void loadBranches(true).catch(failure); });
 
-    return {
+    const picker = {
         get selection() { return selectedRepository(); },
         get source() {
             const selected = selectedRepository();
@@ -176,10 +198,12 @@ export function githubPicker(root, { request, post, kind, onChange, onSelect, be
         async load(selectedWorkspace, role) {
             if (workspace === selectedWorkspace) return;
             workspace = selectedWorkspace;
+            workspaceRole = role;
             canConnect = role === "admin" || role === "owner";
             const signal = begin();
             page = 1;
             connect.hidden = true;
+            installations.hidden = true;
             repository.replaceChildren();
             branch.replaceChildren();
             field("repositories").hidden = true;
@@ -202,10 +226,21 @@ export function githubPicker(root, { request, post, kind, onChange, onSelect, be
                     locked(canConnect ? "Connect GitHub and select which repositories Openstead may access."
                         : "Ask a workspace admin to connect the Openstead GitHub App.");
                 }
+                if (data.available && identity && canConnect && workspace === selectedWorkspace) {
+                    const available = await query("/installations");
+                    if (workspace !== selectedWorkspace) return;
+                    const unbound = available.installations.filter(item =>
+                        !active.some(connection => String(connection.installationId) === String(item.id)));
+                    optionList(installation, unbound.map(({ id, account: name }) => ({ name, value: id })));
+                    installations.hidden = !unbound.length;
+                    if (unbound.length && !active.length) locked("Choose the GitHub installation to connect to this workspace.");
+                    connect.textContent = "Manage GitHub App installation";
+                }
             } catch (error) {
                 if (!signal.aborted) workspace = null;
                 failure(error);
             }
         },
     };
+    return picker;
 }

@@ -144,6 +144,10 @@
                                 <div data-github-picker class="space-y-2">
                                     <p data-github-status role="status" class="text-sm text-neutral-500 dark:text-fg-dim"></p>
                                     <button type="button" class="button" data-github-connect hidden>Connect GitHub</button>
+                                    <div data-github-installations class="flex flex-wrap items-end gap-2" hidden>
+                                        <label class="block">GitHub installation<select class="input w-full" data-github-installation></select></label>
+                                        <button type="button" class="button" data-github-bind>Use installation</button>
+                                    </div>
                                     <div data-github-repositories class="space-y-2" hidden>
                                         <label class="block" data-github-account-field>GitHub account<select class="input w-full" data-github-account></select></label>
                                         <select data-github-repository hidden aria-label="Selected repository"></select>
