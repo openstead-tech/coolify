@@ -10,7 +10,6 @@
         <label data-workspace-picker hidden>Workspace<select class="input" data-workspace-select></select></label>
     </header>
     <p data-workspace-status role="status" class="text-sm"></p>
-    <p data-workspace-error role="alert" class="text-sm text-error" hidden></p>
     <form data-workspace-login class="max-w-sm space-y-3" hidden>
         <label class="block">Openstead email<input name="email" class="input w-full" type="email" autocomplete="username" required></label>
         <label class="block">Password<input name="password" class="input w-full" type="password" autocomplete="current-password" required></label>

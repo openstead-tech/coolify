@@ -35,6 +35,9 @@
                             <x-forms.button type="button" isHighlighted data-billing-checkout class="mt-4" hidden>
                                 Upgrade to Pro
                             </x-forms.button>
+                            <x-forms.button type="button" data-billing-sandbox-checkout class="mt-4" hidden>
+                                Open test checkout
+                            </x-forms.button>
                         @endif
                     </article>
                 @endforeach

@@ -69,7 +69,6 @@
             </div>
         </div>
     </div>
-    <p data-resource-error role="alert" class="text-sm text-error" hidden></p>
     <form data-resource-login class="max-w-sm space-y-3" hidden>
         <label class="block">Openstead email<input name="email" class="input w-full" type="email" autocomplete="username" required></label>
         <label class="block">Password<input name="password" class="input w-full" type="password" autocomplete="current-password" required></label>
@@ -103,8 +102,6 @@
             <form method="dialog"><button type="submit" class="button">Close</button></form>
         </header>
         <div data-resource-domain-content class="space-y-4"></div>
-        <p data-resource-domain-message role="status" class="mt-3 text-sm" hidden></p>
-        <p data-resource-domain-error role="alert" class="mt-3 text-sm text-error" hidden></p>
     </dialog>
 
     <div data-resource-layout class="application-settings-workspace mt-4 w-full min-w-0 max-w-none lg:mt-0" hidden>

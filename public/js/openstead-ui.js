@@ -5,6 +5,12 @@ export const createElement = (tag, text, className) => {
     return node;
 };
 
+export function notify(message, type = "success") {
+    if (!message) return;
+    if (window.toast) window.toast(message, { type });
+    else document.addEventListener("alpine:initialized", () => window.toast?.(message, { type }), { once: true });
+}
+
 export function urlFor(path, params) {
     return path + "?" + new URLSearchParams(params);
 }

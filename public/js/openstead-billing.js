@@ -24,7 +24,7 @@ const format = (amount, unit) => typeof amount === 'number' && Number.isFinite(a
 
 export function openBillingDestination(value, kind) {
     const url = new URL(value);
-    const hostname = kind === 'checkout' ? 'checkout.stripe.com' : 'billing.stripe.com';
+    const hostname = kind === 'portal' ? 'billing.stripe.com' : 'checkout.stripe.com';
     if (url.origin !== 'https://' + hostname || url.username || url.password) {
         throw new Error('Stripe returned an invalid billing link.');
     }
@@ -86,6 +86,9 @@ export function renderBilling(root, billing, pending, actions) {
     const checkout = select('checkout');
     checkout.hidden = billing.plan === 'pro' || !billing.checkoutAvailable || pending;
     checkout.onclick = actions.checkout;
+    const testCheckout = select('sandbox-checkout');
+    testCheckout.hidden = !billing.sandboxCheckoutAvailable;
+    testCheckout.onclick = actions.sandboxCheckout;
     const portal = select('portal');
     portal.hidden = !billing.portalAvailable;
     portal.onclick = actions.portal;

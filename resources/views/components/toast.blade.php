@@ -16,10 +16,27 @@
         }
     }">
     <template x-teleport="body">
-        <ul x-data="{
+        {{-- Sonner-style notification stack adapted to the Blade shell. --}}
+        <ul popover="manual" aria-label="Notifications" x-data="{
             toasts: [],
             position: 'bottom-right',
+            placeStack() {
+                const stack = this.$el;
+                const modal = Array.from(document.querySelectorAll('dialog:modal')).at(-1);
+                const parent = modal || document.body;
+                if (stack.parentElement === parent) return;
+                if (stack.matches(':popover-open')) stack.hidePopover();
+                parent.append(stack);
+                if (!modal) return;
+                modal.addEventListener('close', () => {
+                    if (stack.parentElement !== modal) return;
+                    document.body.append(stack);
+                    if (this.toasts.length) stack.showPopover();
+                }, { once: true });
+            },
             addToast(event) {
+                this.placeStack();
+                if (!this.$el.matches(':popover-open')) this.$el.showPopover();
                 this.position = event.detail.position || 'bottom-right';
 
                 const toast = {
@@ -50,7 +67,7 @@
                     if (!activeToast) return;
 
                     activeToast.visible = true;
-                    this.scheduleToast(activeToast, 4000);
+                    this.scheduleToast(activeToast, ['danger', 'warning'].includes(activeToast.type) ? 8000 : 4500);
                 });
             },
             scheduleToast(toast, delay = 2000) {
@@ -81,10 +98,11 @@
                 clearTimeout(toast.copiedTimeout);
                 setTimeout(() => {
                     this.toasts = this.toasts.filter(item => item.id !== id);
+                    if (!this.toasts.length && this.$el.matches(':popover-open')) this.$el.hidePopover();
                 }, 150);
             },
         }" @toast-show.window="addToast($event)"
-            class="fixed z-9999 flex w-[calc(100%-2rem)] gap-2.5 sm:max-w-[26rem]"
+            class="pointer-events-none fixed inset-auto z-9999 m-0 flex w-[calc(100%-2rem)] flex-col gap-2 overflow-visible border-0 bg-transparent p-0 sm:max-w-[24rem]"
             :class="{
                 'right-4 top-4 flex-col': position === 'top-right',
                 'left-4 top-4 flex-col': position === 'top-left',
@@ -96,6 +114,7 @@
             x-cloak>
             <template x-for="toast in toasts" :key="toast.id">
                 <li x-show="toast.visible"
+                    :role="toast.type === 'danger' ? 'alert' : 'status'"
                     x-transition:enter="transition ease-out duration-200"
                     x-transition:enter-start="translate-y-2 opacity-0"
                     x-transition:enter-end="translate-y-0 opacity-100"
@@ -103,11 +122,12 @@
                     x-transition:leave-start="translate-y-0 opacity-100"
                     x-transition:leave-end="translate-y-1 opacity-0"
                     @mouseenter="pauseToast(toast)" @mouseleave="resumeToast(toast)"
-                    class="surface-popover toast-card relative flex w-full items-start rounded-lg group"
+                    @focusin="pauseToast(toast)" @focusout="if (!$el.contains($event.relatedTarget)) resumeToast(toast)"
+                    class="surface-popover toast-card pointer-events-auto relative flex w-full items-start rounded-lg group"
                     :class="{ 'p-3.5 pr-20': !toast.html, 'p-0': toast.html }">
                     <template x-if="!toast.html">
                         <div class="flex min-w-0 items-start gap-3">
-                            <div class="toast-icon flex size-8 shrink-0 items-center justify-center rounded-lg"
+                            <div class="toast-icon flex size-6 shrink-0 items-center justify-center"
                                 :class="{
                                     'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400': toast.type === 'success',
                                     'bg-coollabs/10 text-coollabs dark:bg-brand/15 dark:text-brand-light': toast.type === 'info',

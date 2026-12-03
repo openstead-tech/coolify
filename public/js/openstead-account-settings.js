@@ -1,6 +1,6 @@
 import { mutate, post, request } from "./openstead-api.js";
 import { authenticatePasskey, passkeysSupported, registerPasskey } from "./openstead-passkeys.js";
-import { button, createElement as el, field, form, link, table } from "./openstead-ui.js";
+import { notify, button, createElement as el, field, form, link, table } from "./openstead-ui.js";
 
 const auth = "/api/auth/browser/v1";
 const totp = auth + "/account/authenticators/totp";
@@ -168,7 +168,7 @@ export async function renderProfile(panel, run, status, securityHref) {
     ], "Save changes", ({ name, ...preferences }) => void run(async () => {
         await mutate("PATCH", "/api/v1/profile", { name, preferences });
         await renderProfile(panel, run, status, securityHref);
-        status.textContent = "Profile saved.";
+        notify("Profile saved.");
     }));
     const name = preferences.elements.name;
     name.autocomplete = "name";
@@ -330,7 +330,7 @@ export async function renderApiTokens(panel, status, workspace, writable) {
             try {
                 await renderApiTokens(panel, status, workspace, writable);
             } catch {
-                status.textContent = "Token created. Refresh to update the list.";
+                notify("Token created. Refresh to update the list.");
             }
         })));
     }, { primary: true });

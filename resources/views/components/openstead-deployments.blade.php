@@ -233,7 +233,6 @@
                         </div>
                     </div>
                 </form>
-                <p data-openstead-managed-error role="alert" tabindex="-1" class="mt-3 text-sm text-error" hidden></p>
             </div>
         </section>
     @endif

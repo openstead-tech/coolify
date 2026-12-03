@@ -1,5 +1,5 @@
 import { mutate, post, recordId, request } from "./openstead-api.js";
-import { button, createElement, field, form, link, safeURL, table, urlFor, values } from "./openstead-ui.js";
+import { notify, button, createElement, field, form, link, safeURL, table, urlFor, values } from "./openstead-ui.js";
 import { watchDeployment } from "./openstead-deployment-progress.js";
 
 const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
@@ -36,7 +36,6 @@ function install(root) {
     const panel = select("panel");
     const status = select("status");
     const placeholder = select("loading");
-    const errors = select("error");
     const signIn = select("login");
     const domainDialog = select("domain-dialog");
     domainDialog.addEventListener("cancel", event => {
@@ -68,14 +67,12 @@ function install(root) {
     async function run(action) {
         if (running) return;
         running = true;
-        errors.hidden = true;
         root.setAttribute("aria-busy", "true");
         panel.inert = signIn.inert = deployButton.disabled = true;
         try {
             await action();
         } catch (error) {
-            errors.textContent = error.message;
-            errors.hidden = false;
+            notify(error.message, "danger");
         } finally {
             root.removeAttribute("aria-busy");
             panel.inert = signIn.inert = running = false;
@@ -87,7 +84,7 @@ function install(root) {
         void run(async () => {
             await mutate(method, path + suffix, data);
             await refresh();
-            status.textContent = message;
+            notify(message);
         });
     }
 
@@ -369,10 +366,9 @@ function install(root) {
         const close = dialog.querySelector('form[method="dialog"] button');
         const dialogTitle = select("domain-title");
         const content = select("domain-content");
-        const message = select("domain-message");
-        const dialogError = select("domain-error");
         const dateLabel = value => value ? date.format(new Date(value)) : "—";
         const active = item => item.status === "verified" && item.certificateStatus === "issued";
+        const providerLookups = new Map();
 
         function badge(item) {
             const [label, color] = active(item) ? ["Active", "bg-emerald-500"] : {
@@ -387,22 +383,14 @@ function install(root) {
             return node;
         }
 
-        function announce(text, error = false) {
-            message.textContent = error ? "" : text;
-            message.hidden = !message.textContent;
-            dialogError.textContent = error ? text : "";
-            dialogError.hidden = !dialogError.textContent;
-        }
-
         async function dialogAction(action) {
             if (content.inert) return;
-            announce("");
             content.inert = close.disabled = true;
             dialog.setAttribute("aria-busy", "true");
             try {
                 await action();
             } catch (error) {
-                announce(error.message, true);
+                notify(error.message, "danger");
             } finally {
                 content.inert = close.disabled = false;
                 dialog.removeAttribute("aria-busy");
@@ -410,7 +398,6 @@ function install(root) {
         }
 
         function openDialog(label, ...body) {
-            announce("");
             dialogTitle.textContent = label;
             content.replaceChildren(...body);
             if (!dialog.open) dialog.showModal();
@@ -424,9 +411,9 @@ function install(root) {
             const copy = button("Copy", async () => {
                 try {
                     await navigator.clipboard.writeText(record[key]);
-                    announce(`${record.type} ${key} copied.`);
+                    notify(`${record.type} ${key} copied.`);
                 } catch {
-                    announce("Clipboard is unavailable. Select the record text to copy it.", true);
+                    notify("Clipboard is unavailable. Select the record text to copy it.", "danger");
                 }
             });
             copy.setAttribute("aria-label", `Copy ${record.type} ${label.toLowerCase()}`);
@@ -441,6 +428,34 @@ function install(root) {
             const fields = createElement("dl", null, "grid gap-2");
             fields.append(copyRecord(record, "name"), copyRecord(record, "value"));
             section.append(title(`${record.type} · ${label}`), fields);
+            return section;
+        }
+
+        function providerSetup(item) {
+            const section = createElement("section", null, "space-y-2");
+            section.append(note("Detecting your DNS provider…"));
+            if (!providerLookups.has(item.id)) {
+                providerLookups.set(item.id, post(path + "/domains/" + item.id + "/setup").catch(() => {
+                    providerLookups.delete(item.id);
+                    return {};
+                }));
+            }
+            void providerLookups.get(item.id).then(({ provider, zone, dashboardUrl, connectUrl }) => {
+                if (!section.isConnected || !dialog.open) return;
+                section.replaceChildren(note(provider ? `${provider} manages DNS for ${zone}.`
+                    : "Use the records below at the provider that manages your DNS."));
+                const consent = safeURL(connectUrl);
+                const dashboard = safeURL(dashboardUrl);
+                if (consent) {
+                    section.append(link(`Connect with ${provider}`, consent),
+                        note("Review and approve the records at your DNS provider."));
+                } else if (dashboard) {
+                    const manage = link(`Open ${provider} DNS`, dashboard);
+                    manage.target = "_blank";
+                    manage.rel = "noopener noreferrer";
+                    section.append(manage);
+                }
+            });
             return section;
         }
 
@@ -460,7 +475,7 @@ function install(root) {
             const controls = createElement("footer", null, "flex flex-wrap gap-2 border-t border-neutral-200 pt-4 dark:border-white/10");
             controls.append(button("Refresh status", () => void dialogAction(async () => {
                 await refreshDomain(item.id);
-                announce("Domain status refreshed.");
+                notify("Domain status refreshed.");
             })));
             if (canEdit && workerOnline && data.available && item.status !== "verifying") {
                 controls.append(button("Check DNS", () => void dialogAction(async () => {
@@ -469,7 +484,7 @@ function install(root) {
                     item.detail = "";
                     render();
                     showDNS(item);
-                    announce("DNS check queued.");
+                    notify("DNS check queued.");
                 }), { primary: !active(item) }));
             }
             openDialog(item.name, badge(item),
@@ -478,7 +493,7 @@ function install(root) {
                     ["HTTPS", active(item) ? "Active" : item.status === "verified" ? "Provisioning" : "Pending"],
                     ["Last checked", dateLabel(item.checkedAt)],
                     ...(active(item) && item.certificateExpiresAt ? [["Certificate expires", dateLabel(item.certificateExpiresAt)]] : [])]),
-                ...records, controls);
+                ...(canEdit && !active(item) ? [providerSetup(item)] : []), ...records, controls);
         }
 
         async function refreshDomain(id) {
@@ -500,7 +515,7 @@ function install(root) {
                     data.items.push(item);
                     render();
                     showDNS(item);
-                    announce("Domain added. Configure DNS to activate it.");
+                    notify("Domain added. Configure DNS to activate it.");
                 })));
         }
 
@@ -509,7 +524,7 @@ function install(root) {
                 data = await read("/domains");
                 render();
                 requestAnimationFrame(() => panel.querySelector("[data-domain-refresh]")?.focus());
-                status.textContent = "Domain status refreshed.";
+                notify("Domain status refreshed.");
             }));
             refresh.dataset.domainRefresh = "";
             const custom = settingsCard("Custom domains", "resource-custom-domains");
@@ -549,7 +564,7 @@ function install(root) {
                                 dialog.close();
                                 render();
                                 panel.querySelector("[data-domain-refresh]").focus();
-                                status.textContent = "Domain removal queued.";
+                                notify("Domain removal queued.");
                             })));
                     }));
                 }
@@ -584,6 +599,14 @@ function install(root) {
         }
 
         render();
+        if (query.has("dnsDomain")) {
+            const item = data.items.find(item => item.id === query.get("dnsDomain") && item.status !== "deleting");
+            const current = new URL(location.href);
+            for (const key of ["dnsDomain", "error", "error_description"]) current.searchParams.delete(key);
+            history.replaceState(history.state, "", current);
+            if (item) showDNS(item);
+            query.delete("dnsDomain");
+        }
     }
 
     async function backups() {

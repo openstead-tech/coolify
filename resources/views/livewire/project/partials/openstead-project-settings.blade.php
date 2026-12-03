@@ -28,7 +28,6 @@
                         <form class="space-y-4" x-on:submit.prevent="deleteRecord($el)">
                             <p>Type the {{ $scope }} name to confirm.</p>
                             <x-forms.input name="confirm" :label="ucfirst($scope).' name'" :aria-label="ucfirst($scope).' name'" required />
-                            <p data-confirm-error role="alert" class="text-sm text-error" hidden></p>
                             <x-forms.button type="submit" x-bind:disabled="loading" isError>Confirm</x-forms.button>
                         </form>
                     </x-modal-input>

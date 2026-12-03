@@ -28,7 +28,6 @@
     </div>
 
     <p data-project-status role="status" class="text-sm"></p>
-    <p data-project-error role="alert" class="text-sm text-error" hidden></p>
     <button data-project-retry type="button" class="button" hidden>Retry</button>
 
     <form data-project-login class="max-w-sm space-y-3" hidden>
@@ -57,7 +56,6 @@
                 <label class="block">Description<input class="input w-full" name="description" maxlength="500" placeholder="A short project description"></label>
             </div>
             <p class="rounded-lg border border-neutral-200 px-3 py-2 text-sm text-neutral-500 dark:border-white/10 dark:text-fg-dim">A Production environment will be created automatically.</p>
-            <p data-project-create-error role="alert" class="text-sm text-error" hidden></p>
             <footer class="flex justify-end border-t border-neutral-200 pt-4 dark:border-white/10">
                 <button class="button button-highlighted" type="submit">Create project</button>
             </footer>

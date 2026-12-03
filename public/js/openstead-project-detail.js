@@ -1,5 +1,5 @@
 import { mutate, post, recordId, request } from './openstead-api.js';
-import { safeURL, urlFor } from './openstead-ui.js';
+import { notify, safeURL, urlFor } from './openstead-ui.js';
 
 const resourceLogos = { postgres: 'postgres', redis: 'redis', mysql: 'mysql' };
 const environmentOrder = new Map([['production', 0], ['staging', 1], ['development', 2]]);
@@ -17,21 +17,14 @@ export function initializeProjectPage(page, scope) {
     let workspacePath;
     let projectsHref;
 
-    async function run(action, form) {
+    async function run(action) {
+        if (page.loading) return;
         page.loading = true;
-        page.error = page.notice = '';
-        const feedback = form?.querySelector('[data-confirm-error]');
-        if (feedback) feedback.hidden = true;
         try {
             await action();
         } catch (failure) {
-            if (feedback) {
-                feedback.textContent = failure.message;
-                feedback.hidden = false;
-            } else {
-                page.needsLogin = failure.status === 401;
-                if (!page.needsLogin) page.error = failure.message;
-            }
+            page.needsLogin = failure.status === 401;
+            if (!page.needsLogin) notify(failure.message, "danger");
         } finally {
             page.loading = false;
         }
@@ -133,7 +126,7 @@ export function initializeProjectPage(page, scope) {
         form.elements.password.value = '';
         await post('/api/auth/browser/v1/auth/login', credentials);
         await load();
-    }, form);
+    });
 
     page.createEnvironment = form => {
         if (page.loading || !page.canManageProject) return;
@@ -143,8 +136,8 @@ export function initializeProjectPage(page, scope) {
             window.dispatchEvent(new CustomEvent('close-modal'));
             form.reset();
             await load();
-            page.notice = 'Environment created.';
-        }, form);
+            notify('Environment created.');
+        });
     };
 
     page.saveSettings = form => {
@@ -152,7 +145,7 @@ export function initializeProjectPage(page, scope) {
         return run(async () => {
             await mutate('PATCH', recordPath(), Object.fromEntries(new FormData(form)));
             await load();
-            page.notice = viewingEnvironment ? 'Environment saved.' : 'Project saved.';
+            notify(viewingEnvironment ? 'Environment saved.' : 'Project saved.');
         });
     };
 
@@ -165,7 +158,7 @@ export function initializeProjectPage(page, scope) {
             }
             await mutate('DELETE', recordPath(), payload);
             location.assign(viewingEnvironment ? page.projectHref : projectsHref);
-        }, form);
+        });
     };
 
     return run(load);

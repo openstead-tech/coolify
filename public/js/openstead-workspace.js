@@ -2,7 +2,7 @@ import { mutate, post, recordId, request } from "./openstead-api.js";
 import { renderProfile, renderSecurity, renderApiTokens } from "./openstead-account-settings.js";
 import { renderNotifications } from "./openstead-notification-settings.js";
 import { openBillingDestination, renderBilling } from "./openstead-billing.js";
-import { button, createElement, field, form, link, safeURL, table, urlFor, values } from "./openstead-ui.js";
+import { notify, button, createElement, field, form, link, safeURL, table, urlFor, values } from "./openstead-ui.js";
 
 const labels = {
     settings: "General", "new-team": "New Team", billing: "Billing", "workspace-danger": "Danger Zone", members: "Members", activity: "Audit log", usage: "Usage",
@@ -27,7 +27,6 @@ function install(root) {
     const panel = find("panel");
     const login = find("login");
     const status = find("status");
-    const error = find("error");
     const query = new URLSearchParams(location.search);
     const tab = query.get("tab") || "settings";
     const workspaceId = query.get("workspace");
@@ -49,7 +48,6 @@ function install(root) {
         if (busy) return;
         busy = true;
         status.textContent = "";
-        error.hidden = true;
         panel.inert = login.inert = true;
         root.setAttribute("aria-busy", "true");
         try {
@@ -57,10 +55,7 @@ function install(root) {
         } catch (failure) {
             status.textContent = "";
             if (failure.status === 401) login.hidden = false;
-            else {
-                error.textContent = failure.message;
-                error.hidden = false;
-            }
+            else notify(failure.message, "danger");
         } finally {
             const placeholder = find("loading");
             if (placeholder) placeholder.hidden = true;
@@ -74,7 +69,7 @@ function install(root) {
         void run(async () => {
             await mutate(method, path + suffix, payload);
             await refresh();
-            status.textContent = message;
+            notify(message);
         });
     }
 
@@ -116,7 +111,16 @@ function install(root) {
                 });
             }
         }
-        renderBilling(section, summary, awaitingStripe, { checkout: open("checkout"), portal: open("portal"), unlock });
+        renderBilling(section, summary, awaitingStripe, {
+            checkout: open("checkout"), portal: open("portal"), sandboxCheckout: open("sandbox-checkout"), unlock,
+        });
+        if (query.get("checkout") === "sandbox") {
+            notify("Returned from Stripe test checkout. Your live plan is unchanged.", "info");
+            const current = new URL(location.href);
+            current.searchParams.delete("checkout");
+            history.replaceState(history.state, "", current);
+            query.delete("checkout");
+        }
         if (awaitingStripe) {
             billingChecksRemaining--;
             setTimeout(() => {
@@ -237,14 +241,11 @@ function install(root) {
         danger.querySelector("button").textContent = owner ? "Delete workspace" : "Leave workspace";
         danger.addEventListener("openstead-workspace-confirm", async event => {
             const form = event.detail;
-            const feedback = form.querySelector("[data-team-danger-error]");
             const submit = form.querySelector("button[type=submit]");
             if (submit.disabled) return;
-            feedback.hidden = true;
             const { confirm } = Object.fromEntries(new FormData(form));
             if (confirm !== workspace.name) {
-                feedback.textContent = "Enter the exact workspace name to confirm.";
-                feedback.hidden = false;
+                notify("Enter the exact workspace name to confirm.", "danger");
                 return;
             }
             submit.disabled = true;
@@ -253,8 +254,7 @@ function install(root) {
                 const next = overview.workspaces.find(item => item.id !== workspace.id);
                 location.assign(next ? href("settings", { workspace: next.id }) : "/projects");
             } catch (failure) {
-                feedback.textContent = failure.message;
-                feedback.hidden = false;
+                notify(failure.message, "danger");
                 submit.disabled = false;
             }
         });
@@ -440,7 +440,7 @@ function install(root) {
                 { name, kind: record?.kind ?? kind ?? kinds[0][0], configuration: fields });
             await integrations();
             if (result.signingSecret) panel.prepend(values([["Copy the signing secret now", result.signingSecret]]));
-            status.textContent = "Integration saved.";
+            notify("Integration saved.");
         })));
         if (!record) return;
         if (record.detail) panel.append(note(record.detail));

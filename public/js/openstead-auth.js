@@ -1,3 +1,4 @@
+import { notify } from "./openstead-ui.js";
 import { mutate, post, request } from './openstead-api.js';
 import { authenticatePasskey, passkeysSupported } from './openstead-passkeys.js';
 
@@ -23,7 +24,6 @@ function mount(root) {
     const params = new URLSearchParams(location.search);
     const mode = root.dataset.mode;
     const form = root.querySelector('[data-auth-form]');
-    const error = root.querySelector('[data-auth-error]');
     const status = root.querySelector('[data-auth-status]');
     const passkey = root.querySelector('[data-auth-passkey]');
     const key = params.get('key');
@@ -69,19 +69,19 @@ function mount(root) {
                 'timeout-callback': invalidate,
                 'error-callback': () => {
                     invalidate();
-                    show(error, 'The security check could not load. Refresh the page to try again.');
+                    notify('The security check could not load. Refresh the page to try again.', "danger");
                 },
             });
         };
-        script.onerror = () => show(error, 'The security check could not load. Refresh the page to try again.');
+        script.onerror = () => notify('The security check could not load. Refresh the page to try again.', "danger");
         document.head.append(script);
-    }).catch(() => show(error, 'The security check could not load. Refresh the page to try again.'));
+    }).catch(() => notify('The security check could not load. Refresh the page to try again.', "danger"));
 
     if (mode === 'complete-signup') request(auth + '/auth/provider/signup').then(({ data }) => {
         const email = form.elements.email;
         const primary = data?.email?.find(address => address.primary && address.verified);
         if (!email.value && primary) email.value = primary.email;
-    }).catch(() => show(error, 'Could not load your provider details. Sign in with your provider again.'));
+    }).catch(() => notify('Could not load your provider details. Sign in with your provider again.', "danger"));
 
     function advance(result, authenticated = true) {
         if (authenticated && result.meta?.is_authenticated) {
@@ -107,14 +107,13 @@ function mount(root) {
     async function run(action) {
         if (busy) return;
         busy = true;
-        show(error, '');
         show(status, '');
         root.setAttribute('aria-busy', 'true');
         try {
             await action();
         } catch (failure) {
             if (!(failure.status === 401 && advance(failure, false))) {
-                show(error, failure.name === 'NotAllowedError' ? 'Passkey request cancelled. Try again or use another sign-in method.' : failure.message);
+                notify(failure.name === 'NotAllowedError' ? 'Passkey request cancelled. Try again or use another sign-in method.' : failure.message, "danger");
             }
         } finally {
             busy = false;
@@ -191,7 +190,7 @@ function mount(root) {
             });
         }
         root.querySelector('[data-auth-providers]').hidden = ![...providers].some(button => !button.hidden);
-    }).catch(() => show(error, 'Sign-in providers could not be loaded.'));
+    }).catch(() => notify('Sign-in providers could not be loaded.', "danger"));
 
     if (mode === 'callback') void run(async () => {
         if (params.has('error')) {
@@ -200,9 +199,9 @@ function mount(root) {
         }
         if (!advance(await request(auth + '/auth/session'))) throw new Error('Could not finish signing in.');
     });
-    if (mode === 'login' && params.has('error')) show(error, params.get('error') === 'account_exists'
+    if (mode === 'login' && params.has('error')) notify(params.get('error') === 'account_exists'
         ? 'This email already has an account. Sign in with your original method.'
-        : 'Sign-in was cancelled or could not be completed.');
+        : 'Sign-in was cancelled or could not be completed.', 'danger');
 }
 
 const page = document.querySelector('[data-openstead-auth]');
@@ -211,9 +210,7 @@ if (page) mount(page);
 document.addEventListener('submit', event => {
     if (!event.target.matches('[data-openstead-logout]')) return;
     event.preventDefault();
-    const form = event.target;
-    const status = form.querySelector('[role=alert]');
     void mutate('DELETE', auth + '/auth/session').catch(error => {
         if (error.status !== 401) throw error;
-    }).then(() => location.replace('/login')).catch(error => { status.textContent = error.message; });
+    }).then(() => location.replace('/login')).catch(error => notify(error.message, 'danger'));
 });

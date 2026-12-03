@@ -248,3 +248,37 @@ function scrollToHashSettingsSection() {
 }
 document.addEventListener('livewire:navigated', scrollToHashSettingsSection);
 document.addEventListener('DOMContentLoaded', scrollToHashSettingsSection);
+
+// Keep native constraint validation and surface its feedback in the toast stack.
+document.addEventListener('invalid', event => {
+    const field = event.target;
+    if (!field.form) return;
+    event.preventDefault();
+    field.setAttribute('aria-invalid', 'true');
+    const first = field.form.querySelector('input:invalid, select:invalid, textarea:invalid');
+    if (first !== field) return;
+    window.toast?.(field.validationMessage, { type: 'danger' });
+    field.focus();
+}, true);
+document.addEventListener('input', event => {
+    if (event.target.validity?.valid) event.target.removeAttribute('aria-invalid');
+});
+
+const validationMessages = new WeakMap();
+function reportServerValidation() {
+    const messages = new Set();
+    document.querySelectorAll('[data-form-validation]').forEach(marker => {
+        const message = marker.textContent.trim();
+        if (!message || validationMessages.get(marker) === message) return;
+        validationMessages.set(marker, message);
+        messages.add(message);
+    });
+    if (messages.size) window.toast?.([...messages].join(' '), { type: 'danger' });
+}
+document.addEventListener('alpine:initialized', reportServerValidation);
+document.addEventListener('livewire:init', () => {
+    window.Livewire.hook('morphed', reportServerValidation);
+});
+document.addEventListener('submit', event => {
+    event.target.querySelectorAll('[data-form-validation]').forEach(marker => validationMessages.delete(marker));
+}, true);

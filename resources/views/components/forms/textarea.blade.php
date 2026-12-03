@@ -86,8 +86,6 @@
         @endif
     @endif
     @error($modelBinding)
-        <label class="label">
-            <span class="text-red-500 label-text-alt">{{ $message }}</span>
-        </label>
+        <span hidden data-form-validation>{{ $message }}</span>
     @enderror
 </div>

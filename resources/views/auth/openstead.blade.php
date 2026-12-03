@@ -13,7 +13,6 @@
     <x-auth.shell title="Openstead" description="Sign in to manage your projects and services.">
         <script type="module" src="{{ asset('js/openstead-auth.js') }}"></script>
         <div data-openstead-auth data-mode="{{ $mode }}" class="flex flex-col gap-4">
-            <p role="alert" data-auth-error class="text-sm text-error" hidden></p>
             <p role="status" data-auth-status class="text-sm" hidden></p>
             @if (in_array($mode, ['login', 'register', 'forgot', 'reset', 'mfa', 'verify', 'complete-signup', 'email-code', 'confirm-code'], true))
                 <form method="post" data-auth-form class="flex flex-col gap-4">

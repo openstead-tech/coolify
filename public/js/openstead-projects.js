@@ -1,3 +1,4 @@
+import { notify } from "./openstead-ui.js";
 import { post, recordId, request } from "./openstead-api.js";
 
 const cardClass = "group flex min-h-24 min-w-0 flex-col justify-between gap-3 rounded-xl border border-neutral-200 bg-white p-4 shadow-sm transition-colors hover:border-accent focus-visible:outline-2 focus-visible:outline-accent dark:border-white/10 dark:bg-panel dark:hover:border-accent";
@@ -50,7 +51,6 @@ function install(root) {
     const find = name => root.querySelector(`[data-project-${name}]`);
     const list = find("list");
     const status = find("status");
-    const error = find("error");
     const retry = find("retry");
     const workspace = find("workspace");
     const search = find("search");
@@ -58,7 +58,6 @@ function install(root) {
     const login = find("login");
     const create = find("create");
     const dialog = find("dialog");
-    const createError = find("create-error");
     const newProject = find("new");
     const queryContext = new URLSearchParams(location.search);
     const initialWorkspace = queryContext.get("workspace");
@@ -188,7 +187,6 @@ function install(root) {
     async function run(callback) {
         if (busy) return;
         busy = true;
-        error.hidden = createError.hidden = true;
         root.setAttribute("aria-busy", "true");
         workspace.disabled = true;
         login.inert = create.inert = true;
@@ -196,9 +194,7 @@ function install(root) {
         try {
             await callback();
         } catch (failure) {
-            const output = dialog.open ? createError : error;
-            output.textContent = failure.message;
-            output.hidden = false;
+            notify(failure.message, "danger");
         } finally {
             busy = false;
             root.removeAttribute("aria-busy");
@@ -240,7 +236,6 @@ function install(root) {
         });
     });
     newProject.addEventListener("click", () => {
-        createError.hidden = true;
         dialog.showModal();
     });
     find("cancel").addEventListener("click", () => { if (!busy) dialog.close(); });

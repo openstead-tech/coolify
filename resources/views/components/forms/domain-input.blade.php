@@ -26,18 +26,7 @@
         <input id="{{ $id }}-host" type="text" class="input" wire:model="{{ $id }}.host"
             placeholder="{{ $hostPlaceholder }}" autocomplete="off" required />
         @error($errorId ?? "{$id}.host")
-            @php
-                preg_match('/(https?:\/\/\S+)$/', $message, $validationLinkMatches);
-                $validationLink = $validationLinkMatches[1] ?? null;
-            @endphp
-            <p class="mt-1 text-[12px] text-red-500">
-                @if ($validationLink)
-                    {{ str($message)->beforeLast($validationLink)->trim() }}
-                    <a class="font-medium underline" href="{{ $validationLink }}">Set them here.</a>
-                @else
-                    {{ $message }}
-                @endif
-            </p>
+            <span hidden data-form-validation>{{ $message }}</span>
         @enderror
     </div>
 

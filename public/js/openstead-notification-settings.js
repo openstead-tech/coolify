@@ -1,6 +1,6 @@
 import { mutate, post } from "./openstead-api.js";
 import { modal } from "./openstead-account-settings.js";
-import { button, createElement as el, field, link, table, urlFor } from "./openstead-ui.js";
+import { notify, button, createElement as el, field, link, table, urlFor } from "./openstead-ui.js";
 
 const channels = [
     ["hosted", "Hosted email", "Deliver operational alerts through Openstead’s email service."],
@@ -171,7 +171,7 @@ export async function renderNotifications({ panel, status, workspace, admin, que
                 if (result.signingSecret) showSigningSecret(result.signingSecret);
             }
             await refresh();
-            status.textContent = "Notification settings saved.";
+            notify("Notification settings saved.");
         });
     });
     settings.append(editor);

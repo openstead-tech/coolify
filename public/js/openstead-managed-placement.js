@@ -1,3 +1,4 @@
+import { notify } from "./openstead-ui.js";
 import { githubPicker } from "./openstead-github-picker.js";
 
 import { post, recordId, request } from "./openstead-api.js";
@@ -15,7 +16,6 @@ function install(root) {
     const signIn = root.querySelector("[data-openstead-managed-login]");
     const create = root.querySelector("[data-openstead-managed-create]");
     const status = root.querySelector("[data-openstead-managed-status]");
-    const error = root.querySelector("[data-openstead-managed-error]");
     const retry = root.querySelector("[data-openstead-managed-retry]");
     const sourceStep = root.querySelector("[data-openstead-source]");
     const configurationStep = root.querySelector("[data-openstead-configuration]");
@@ -217,15 +217,12 @@ function install(root) {
     async function run(callback) {
         if (loading) return;
         loading = true;
-        error.hidden = true;
         root.setAttribute("aria-busy", "true");
         create.inert = signIn.inert = true;
         try {
             await callback();
         } catch (failure) {
-            error.textContent = failure.message;
-            error.hidden = false;
-            error.focus();
+            notify(failure.message, "danger");
         } finally {
             loading = false;
             root.removeAttribute("aria-busy");

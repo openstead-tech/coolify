@@ -21,7 +21,6 @@
                         x-on:submit.prevent="$root.dispatchEvent(new CustomEvent('openstead-workspace-confirm', { detail: $el, bubbles: true }))">
                         <p>Type the workspace name to confirm.</p>
                         <x-forms.input name="confirm" label="Workspace name" aria-label="Workspace name" required />
-                        <p data-team-danger-error role="alert" class="text-sm text-error" hidden></p>
                         <x-forms.button type="submit" isError>Confirm</x-forms.button>
                     </form>
                 </x-modal-input>

@@ -337,8 +337,6 @@
         @endif
     </div>
     @if ($errorMessage)
-        <label class="label">
-            <span class="text-red-500 label-text-alt">{{ $errorMessage }}</span>
-        </label>
+        <span hidden data-form-validation>{{ $errorMessage }}</span>
     @endif
 </div>
