@@ -133,3 +133,12 @@
   font-weight: 600 900;
   src: url('../fonts/NeueMontrealMono-Bold.woff2') format('woff2');
 }
+
+/* Variable webfont served by Fontshare. */
+@font-face {
+  font-family: 'Clash Display';
+  src: url('https://cdn.fontshare.com/wf/DK2FOA46SRWJ5HXWWU5TK4N4CMHYD236/FPEAXZZSH5L2K5MTJFRIWD2MC32IJMN3/THOOS4VOCKT7H2XEB27NQDYM2NYS4AAR.woff2') format('woff2');
+  font-weight: 200 700;
+  font-style: normal;
+  font-display: swap;
+}
