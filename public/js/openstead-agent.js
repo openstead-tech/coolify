@@ -174,7 +174,7 @@ function mount() {
             const { csrfToken } = await request("/api/bootstrap");
             if (version !== sequence) return;
             const { explanation } = await request(current.endpoint, {
-                method: "POST", timeout: 30000,
+                method: "POST", timeout: 50000,
                 headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
                 body: JSON.stringify({ consent: true, question }),
             });
