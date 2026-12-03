@@ -1,0 +1,158 @@
+.openstead-agent {
+    display: grid;
+    min-height: calc(100dvh - 9rem);
+    padding: clamp(1rem, 4vw, 4rem) 0;
+    align-items: center;
+}
+
+.openstead-agent-layout {
+    width: min(100%, 45rem);
+    min-width: 0;
+    margin-inline: auto;
+}
+
+.openstead-agent-intro { margin-bottom: 2.25rem; }
+.openstead-agent-mark {
+    display: grid;
+    width: 2.6rem;
+    height: 2.6rem;
+    margin-bottom: 1.1rem;
+    place-items: center;
+    border-radius: .85rem;
+    background: light-dark(#eee7fb, #2e2440);
+    color: light-dark(#5824a0, #d7b8ff);
+}
+
+.openstead-agent-intro h1 {
+    margin: 0;
+    font-size: clamp(1.95rem, 5vw, 3rem);
+    line-height: 1.04;
+    letter-spacing: -.045em;
+}
+
+.openstead-agent-suggestions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .45rem;
+    margin-top: 1.35rem;
+}
+
+.openstead-agent-suggestions button,
+.openstead-agent-context summary {
+    border: 1px solid light-dark(#dfdbe5, #44404a);
+    border-radius: 999px;
+    padding: .42rem .78rem;
+    background: light-dark(#fff, #222126);
+    cursor: pointer;
+    font-size: .82rem;
+    line-height: 1.3;
+}
+
+.openstead-agent-suggestions button:hover,
+.openstead-agent-context summary:hover {
+    border-color: light-dark(#9267c2, #ac82d7);
+}
+
+.openstead-agent-composer {
+    overflow: visible;
+    padding: .7rem;
+    border: 1px solid light-dark(#d8d3df, #48414f);
+    border-radius: 1.15rem;
+    background: light-dark(#fff, #201e24);
+    box-shadow: 0 10px 35px -20px #32204050;
+}
+
+.openstead-agent-composer:focus-within { border-color: light-dark(#9866ce, #ae81db); }
+
+.openstead-agent-composer textarea {
+    display: block;
+    width: 100%;
+    min-height: 3.75rem;
+    padding: .38rem .52rem;
+    resize: vertical;
+    background: transparent;
+    outline: none;
+    font-size: .95rem;
+}
+
+.openstead-agent-toolbar {
+    display: flex;
+    min-height: 2.15rem;
+    gap: .6rem;
+    align-items: center;
+}
+
+.openstead-agent-context { position: relative; min-width: 0; }
+.openstead-agent-context summary {
+    display: flex;
+    max-width: 12rem;
+    align-items: center;
+    gap: .38rem;
+    list-style: none;
+}
+.openstead-agent-context summary::-webkit-details-marker { display: none; }
+.openstead-agent-context summary svg { flex: none; }
+.openstead-agent-context summary span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.openstead-agent-picker {
+    position: absolute;
+    z-index: 10;
+    bottom: calc(100% + .5rem);
+    left: 0;
+    display: grid;
+    width: min(18rem, calc(100vw - 4.5rem));
+    gap: .42rem;
+    padding: .85rem;
+    border: 1px solid light-dark(#dbd5e3, #48414f);
+    border-radius: .9rem;
+    background: light-dark(#fff, #27242d);
+    box-shadow: 0 12px 32px #0002;
+    font-size: .8rem;
+}
+
+.openstead-agent-picker select { width: 100%; margin-bottom: .3rem; }
+.openstead-agent-mode { font-size: .78rem; color: light-dark(#67616e, #beb6c6); }
+.openstead-agent-send {
+    display: grid;
+    flex: 0 0 2.05rem;
+    height: 2.05rem;
+    margin-inline-start: auto;
+    place-items: center;
+    border-radius: .62rem;
+    background: light-dark(#562598, #dcbfff);
+    color: light-dark(#fff, #21162d);
+    cursor: pointer;
+}
+
+.openstead-agent-send:disabled { opacity: .42; cursor: default; }
+.openstead-agent-note {
+    margin: .65rem .15rem 0;
+    color: light-dark(#615b6b, #c5bcce);
+    font-size: .78rem;
+    text-align: center;
+}
+
+.openstead-agent-thread {
+    display: grid;
+    gap: .85rem;
+    margin-bottom: 1.25rem;
+}
+.openstead-agent-thread:empty { display: none; }
+.openstead-agent-message {
+    min-width: 0;
+    padding: .85rem 1rem;
+    border: 1px solid light-dark(#dfdbe5, #443d4e);
+    border-radius: 1rem;
+    background: light-dark(#fff, #242127);
+    overflow-wrap: anywhere;
+}
+.openstead-agent-message--user {
+    justify-self: end;
+    max-width: min(92%, 36rem);
+    background: light-dark(#f2eafa, #352845);
+    white-space: pre-wrap;
+}
+
+@media (max-width: 640px) {
+    .openstead-agent { align-items: start; padding-top: 2rem; }
+    .openstead-agent-intro { margin-bottom: 1.4rem; }
+}

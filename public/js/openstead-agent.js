@@ -1,20 +1,35 @@
-import { post, recordId, request } from "./openstead-api.js";
-import { button, createElement, link, urlFor } from "./openstead-ui.js";
+import { recordId, request } from "./openstead-api.js";
+import { createElement, link, urlFor } from "./openstead-ui.js";
 import { diagnosisEvidence, repairReview } from "./openstead-repair.js";
 
 const installed = new WeakSet();
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
-const note = text => createElement("p", text, "text-sm text-neutral-500 dark:text-fg-dim");
+const modelNotice = "OpenRouter receives your question and diagnostic labels. Keep secrets out of your message.";
 
 function mount() {
     const root = document.querySelector("[data-openstead-agent]");
     if (!root || installed.has(root)) return;
     installed.add(root);
+
+    const composer = root.querySelector("[data-agent-composer]");
+    const input = composer.elements.question;
+    const send = composer.querySelector("[type=submit]");
     const picker = root.querySelector("[data-agent-picker]");
+    const context = root.querySelector("[data-agent-context]");
+    const contextName = root.querySelector("[data-agent-context-name]");
+    const mode = root.querySelector("[data-agent-mode]");
     const status = root.querySelector("[data-agent-status]");
-    const result = root.querySelector("[data-agent-result]");
-    const { workspace, service, deployment } = picker.elements;
+    const thread = root.querySelector("[data-agent-result]");
+    const [workspace, service, deployment] = picker.querySelectorAll("select");
+    let current = null;
+    let latestFailure = "";
     let sequence = 0;
+    let asking = false;
+
+    function updateComposer() {
+        send.disabled = asking || !current?.modelAvailable || !input.value.trim();
+        mode.textContent = current?.modelAvailable ? "OpenRouter · Deployment review" : "Deployment review";
+    }
 
     function options(select, placeholder, entries, selected) {
         select.replaceChildren(new Option(placeholder, ""), ...entries.map(([value, label]) => new Option(label, value)));
@@ -24,7 +39,7 @@ function mount() {
 
     function routeContext() {
         const params = new URLSearchParams(location.search);
-        return Array.from(["workspace", "service", "deployment"], key => {
+        return ["workspace", "service", "deployment"].map(key => {
             const value = params.get(key);
             return recordId.test(value) ? value : "";
         });
@@ -34,15 +49,35 @@ function mount() {
         const entries = Object.entries({ workspace: workspaceId, service: serviceId, deployment: deploymentId })
             .filter(([, value]) => value);
         history.pushState(history.state, "", urlFor("/agent", entries).replace(/\?$/, ""));
-        void load();
+        return load();
+    }
+
+    function message(text, author = "agent", body = thread) {
+        const node = createElement("article", text,
+            "openstead-agent-message" + (author === "user" ? " openstead-agent-message--user" : ""));
+        node.setAttribute("aria-label", author === "user" ? "You" : "Openstead Agent");
+        body.append(node);
+        return node;
+    }
+
+    function diagnosisMessage({ diagnosis, logUrl, permissions, ids }) {
+        message("Why did this deployment fail?", "user");
+        const card = message(null);
+        card.classList.add("space-y-3");
+        card.append(...diagnosisEvidence(diagnosis), link("Deployment logs", logUrl));
+        if (permissions.repair) card.append(repairReview(ids));
+        return card;
     }
 
     async function load() {
         const version = ++sequence;
         const [workspaceId, serviceId, deploymentId] = routeContext();
-        result.replaceChildren();
+        thread.replaceChildren();
+        current = null;
+        latestFailure = "";
+        asking = false;
+        updateComposer();
         status.textContent = "Loading deployment context…";
-        picker.hidden = true;
         try {
             const overview = await request(urlFor("/api/v1/console", { mode: "overview", strict: "1", ...(workspaceId && { workspace: workspaceId }) }));
             if (version !== sequence || !root.isConnected) return;
@@ -51,86 +86,122 @@ function mount() {
             const picked = services.find(item => item.id === serviceId);
             options(service, "Choose a service", services.map(item => [item.id, item.name]), picked?.id);
             options(deployment, "Choose a failed deployment", []);
-            picker.hidden = false;
+            contextName.textContent = picked?.name ?? "Apps";
             if (overview.accessError || !picked) {
-                status.textContent = overview.accessError || (services.length ? "Choose a service to find a failed deployment." : "This workspace has no services yet.");
+                status.textContent = overview.accessError || (services.length ? "Choose an app to start." : "This workspace has no services yet.");
                 return;
             }
 
             const path = `/api/v1/workspaces/${overview.selected}/services/${picked.id}`;
-            const [details, releases, selected] = await Promise.all([
-                request(path),
+            const [releases, selected] = await Promise.all([
                 request(path + "/deploys"),
                 deploymentId ? request(path + "/deploys/" + deploymentId) : null,
             ]);
             if (version !== sequence || !root.isConnected) return;
-            const failures = new Map(releases.items.filter(item => item.status === "failed").map(item => [item.id, item]));
-            if (selected?.deployment.status === "failed") failures.set(selected.deployment.id, selected.deployment);
-            options(deployment, "Choose a failed deployment", [...failures.values()].map(item => [
+            const failures = releases.items.filter(item => item.status === "failed")
+                .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+            latestFailure = failures[0]?.id ?? "";
+            const rows = new Map(failures.map(item => [item.id, item]));
+            if (selected?.deployment?.status === "failed") rows.set(selected.deployment.id, selected.deployment);
+            options(deployment, "Choose a failed deployment", [...rows.values()].map(item => [
                 item.id, [item.commitSha?.slice(0, 8), date.format(new Date(item.createdAt))].filter(Boolean).join(" · "),
             ]), deploymentId);
             if (!deployment.value) {
-                status.textContent = failures.size ? "Choose a failed deployment to investigate." : "No failed deployments found for this service.";
+                status.textContent = rows.size ? "Choose a failed deployment or use a suggested action." : "No failed deployments found for this service.";
                 return;
             }
-            status.textContent = "";
-            const card = createElement("article", null, "application-settings-section min-w-0");
-            const header = createElement("header", null, "application-settings-section-header");
-            header.append(createElement("h2", "Deployment diagnosis", "font-semibold"), link("Deployment logs",
-                urlFor("/onboarding", { step: "openstead-service", workspace: overview.selected, service: picked.id, tab: "deployments", deployment: deploymentId })));
-            const body = createElement("div", null, "application-settings-section-body space-y-4");
-            const evidence = createElement("div", null, "space-y-3");
-            evidence.setAttribute("aria-live", "polite");
-            body.append(evidence);
-            card.append(header, body);
-            const prompt = createElement("p", "Why did this deployment fail?",
-                "ml-auto w-fit max-w-full rounded-xl border border-neutral-200 bg-white px-4 py-2.5 text-sm dark:border-white/10 dark:bg-panel");
-            result.append(prompt, card);
-            evidence.append(note("Checking the release evidence…"));
-            const { diagnosis, modelAvailable } = await request(path + "/deploys/" + deploymentId + "/diagnosis");
-            if (version !== sequence || !card.isConnected) return;
-            evidence.replaceChildren(...diagnosisEvidence(diagnosis));
-            if (details.permissions?.write && details.service.kind === "web") {
-                body.append(repairReview({ workspace: overview.selected, service: picked.id, deployment: deploymentId }));
-            }
-            if (details.permissions?.write && modelAvailable) addExplanation(body, path + "/deploys/" + deploymentId + "/explanation");
+            const suffix = path + "/deploys/" + deploymentId;
+            const [details, { diagnosis, modelAvailable }] = await Promise.all([request(path), request(suffix + "/diagnosis")]);
+            if (version !== sequence || !root.isConnected) return;
+            const ids = { workspace: overview.selected, service: picked.id, deployment: deploymentId };
+            const logUrl = urlFor("/onboarding", { step: "openstead-service", ...ids, tab: "deployments" });
+            current = { ids, logUrl, diagnosis, endpoint: suffix + "/explanation",
+                permissions: { repair: details.permissions?.write && details.service.kind === "web" },
+                modelAvailable: details.permissions?.write && modelAvailable };
+            current.card = diagnosisMessage(current);
+            status.textContent = current.modelAvailable ? modelNotice : "You can review the diagnosis and supported fixes here.";
+            updateComposer();
         } catch (error) {
             if (version !== sequence) return;
-            result.replaceChildren();
             status.textContent = error.message;
-            if (error.status === 401) result.append(link("Sign in", urlFor("/login", { next: location.pathname + location.search })));
+            if (error.status === 401) thread.append(link("Sign in", urlFor("/login", { next: location.pathname + location.search })));
         }
     }
 
-    picker.addEventListener("submit", event => event.preventDefault());
-    workspace.addEventListener("change", () => selectContext(workspace.value));
-    service.addEventListener("change", () => selectContext(workspace.value, service.value));
-    deployment.addEventListener("change", () => selectContext(workspace.value, service.value, deployment.value));
+    async function runSuggested(action) {
+        if (!current && latestFailure) {
+            const pending = selectContext(workspace.value, service.value, latestFailure);
+            const version = sequence;
+            await pending;
+            if (sequence !== version) return;
+        }
+        if (!current) {
+            context.open = true;
+            (service.value ? deployment : service).focus();
+            return;
+        }
+        context.open = false;
+        if (action === "logs") {
+            location.assign(current.logUrl);
+            return;
+        }
+        const review = current.card.querySelector("button");
+        if (action === "repair" && review) {
+            review.click();
+            review.focus();
+        } else {
+            current.card.scrollIntoView({ block: "nearest" });
+            if (action === "repair") status.textContent = "Fix review is available to developers on supported web deployments.";
+        }
+    }
+
+    composer.addEventListener("submit", async event => {
+        event.preventDefault();
+        const question = input.value.trim();
+        if (!question || !current?.modelAvailable || asking) return;
+        const version = sequence;
+        asking = true;
+        input.value = "";
+        updateComposer();
+        message(question, "user");
+        const answer = message("Thinking…");
+        try {
+            const { csrfToken } = await request("/api/bootstrap");
+            if (version !== sequence) return;
+            const { explanation } = await request(current.endpoint, {
+                method: "POST", timeout: 30000,
+                headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+                body: JSON.stringify({ consent: true, question }),
+            });
+            answer.textContent = explanation;
+        } catch (error) {
+            answer.textContent = error.message;
+        } finally {
+            if (version === sequence) {
+                asking = false;
+                updateComposer();
+            }
+        }
+    });
+    input.addEventListener("input", updateComposer);
+    input.addEventListener("keydown", event => {
+        if (event.key !== "Enter" || event.shiftKey || event.isComposing) return;
+        event.preventDefault();
+        if (!send.disabled) composer.requestSubmit();
+    });
+    root.querySelectorAll("[data-agent-action]").forEach(button => {
+        button.addEventListener("click", () => void runSuggested(button.dataset.agentAction));
+    });
+    workspace.addEventListener("change", () => void selectContext(workspace.value));
+    service.addEventListener("change", () => void selectContext(workspace.value, service.value));
+    deployment.addEventListener("change", () => {
+        if (deployment.value) context.open = false;
+        void selectContext(workspace.value, service.value, deployment.value);
+    });
     const navigate = () => { if (root.isConnected) void load(); };
     window.addEventListener("popstate", navigate);
     document.addEventListener("livewire:navigating", () => window.removeEventListener("popstate", navigate), { once: true });
     void load();
-}
-
-function addExplanation(body, endpoint) {
-    const disclosure = createElement("details", null, "space-y-3");
-    disclosure.append(createElement("summary", "AI explanation", "cursor-pointer font-semibold"));
-    const response = note("");
-    response.setAttribute("role", "status");
-    const ask = button("Explain with OpenRouter", async () => {
-        ask.disabled = true;
-        response.textContent = "Requesting an explanation…";
-        try {
-            const { explanation } = await post(endpoint, { consent: true });
-            response.textContent = explanation;
-        } catch (error) {
-            response.textContent = error.message;
-        } finally {
-            ask.disabled = false;
-        }
-    });
-    disclosure.append(note("This sends the failure category and setting name to OpenRouter."), ask, response);
-    body.append(disclosure);
 }
 
 document.addEventListener("livewire:navigated", mount);

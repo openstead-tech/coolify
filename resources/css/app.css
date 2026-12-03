@@ -5,6 +5,7 @@
 
 @import "./utilities.css";
 @import "./halftone.css";
+@import "./openstead-agent.css";
 
 @plugin 'tailwind-scrollbar';
 @plugin '@tailwindcss/typography';

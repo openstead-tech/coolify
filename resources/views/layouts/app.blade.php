@@ -11,6 +11,7 @@
             request()->routeIs('project.*') => 'projects',
             request()->routeIs('onboarding') && request()->query('step') === 'openstead-service' => 'service',
             request()->routeIs('onboarding') && request()->query('step') === 'openstead-deploy' => 'deploy',
+            request()->routeIs('onboarding') && request()->query('step') === 'openstead-agent' => 'agent',
             default => 'settings',
         };
     @endphp

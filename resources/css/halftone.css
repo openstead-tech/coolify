@@ -55,6 +55,12 @@
     --halftone-position: 75% bottom;
 }
 
+[data-openstead-backdrop="agent"] {
+    --halftone-art: url("/images/halftones/canyon.webp");
+    --halftone-position: 68% bottom;
+    --halftone-strength: 0.54;
+}
+
 /* In dark themes the same print is rendered as light ink on dark paper. */
 .dark [data-openstead-backdrop]::before {
     filter: invert(1);
