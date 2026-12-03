@@ -88,10 +88,13 @@ export function initializeProjectPage(page, scope) {
         page.resources = (environment ? byEnvironment.get(environment.id) ?? unassigned : []).map(service => {
             const status = service.displayStatus || service.status || 'draft';
             const statusLabel = status.replaceAll('_', ' ');
+            const serviceParams = { step: 'openstead-service', workspace, service: service.id };
             return {
                 id: service.id,
                 name: service.name,
-                href: urlFor('/onboarding', { step: 'openstead-service', workspace, service: service.id }),
+                href: urlFor('/onboarding', serviceParams),
+                domainsHref: ['web', 'static'].includes(service.kind)
+                    ? urlFor('/onboarding', { ...serviceParams, tab: 'domains' }) : '',
                 logo: resourceLogos[service.kind] ? '/svgs/resources/' + resourceLogos[service.kind] + '.svg' : '',
                 type: typeLabels.get(service.kind) ?? service.kind,
                 status: statusLabel,

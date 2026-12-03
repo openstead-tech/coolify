@@ -38,6 +38,13 @@ function install(root) {
     const placeholder = select("loading");
     const errors = select("error");
     const signIn = select("login");
+    const domainDialog = select("domain-dialog");
+    domainDialog.addEventListener("cancel", event => {
+        if (domainDialog.getAttribute("aria-busy") === "true") event.preventDefault();
+    });
+    domainDialog.addEventListener("close", () => {
+        if (document.activeElement === document.body) panel.querySelector("[data-domain-refresh]")?.focus();
+    });
     const query = new URLSearchParams(location.search);
     const workspaceId = query.get("workspace");
     const serviceId = query.get("service");
@@ -356,101 +363,227 @@ function install(root) {
     }
 
     async function domains() {
-        const data = await read("/domains");
+        let data = await read("/domains");
         const canEdit = writable && !service.archived;
-        const publicURL = safeURL(data.platformUrl);
+        const dialog = domainDialog;
+        const close = dialog.querySelector('form[method="dialog"] button');
+        const dialogTitle = select("domain-title");
+        const content = select("domain-content");
+        const message = select("domain-message");
+        const dialogError = select("domain-error");
+        const dateLabel = value => value ? date.format(new Date(value)) : "—";
         const active = item => item.status === "verified" && item.certificateStatus === "issued";
-        const labels = {
-            pending: "Pending", verifying: workerOnline ? "Checking" : "Awaiting worker", verified: "Verified",
-            error: "Needs attention", deleting: "Removing", issued: "Active",
-        };
-        const actions = (...controls) => {
-            const group = createElement("div", null, "flex flex-wrap gap-2");
-            group.append(...controls);
-            return group;
-        };
-        const refresh = button("Refresh status", () => void run(async () => {
-            await domains();
-            status.textContent = "Domain status refreshed.";
-        }));
-        const hostname = publicURL ? new URL(publicURL).hostname : "";
-        const platformAddress = publicURL && data.platformEnabled
-            ? link(hostname, publicURL)
-            : note(hostname || "Deploy this service to get an Openstead address.");
-        platformAddress.classList.add("normal-case!", "break-all");
-        const platform = settingsCard("Openstead subdomain", "resource-platform-domain", platformAddress);
-        const platformBody = platform.querySelector(".application-settings-section-body");
-        if (publicURL) platformBody.append(note(data.platformEnabled ? "Enabled" : "Disabled"));
-        const platformBusy = ["queued", "running"].includes(data.platformStatus);
-        if (platformBusy) platformBody.append(note("Updating the Openstead subdomain…"));
-        if (data.platformError) platformBody.append(note(data.platformError));
-        if (publicURL && canEdit && workerOnline && !platformBusy) {
-            const toggle = button(data.platformEnabled ? "Disable subdomain" : "Enable subdomain", () => {
-                if (data.platformEnabled && !confirm("Disable the Openstead subdomain? Your custom domains will remain active.")) return;
-                save("PATCH", "", { configuration: { platformDomainEnabled: !data.platformEnabled } },
-                    "Subdomain update queued.", domains);
-            });
-            toggle.disabled = data.platformEnabled && !data.items.some(active);
-            platformBody.append(toggle);
-            if (toggle.disabled) platformBody.append(note("Activate HTTPS on a custom domain before disabling the Openstead subdomain."));
+
+        function badge(item) {
+            const [label, color] = active(item) ? ["Active", "bg-emerald-500"] : {
+                deleting: ["Removing", "bg-warning"],
+                error: ["Needs attention", "bg-red-500"],
+                verified: ["Provisioning HTTPS", "bg-warning"],
+                verifying: [workerOnline ? "Checking DNS" : "Awaiting worker", "bg-warning"],
+            }[item.status] ?? ["Setup required", "bg-warning"];
+            const node = select("domain-badge").content.firstElementChild.cloneNode(true);
+            node.firstElementChild.classList.add(color);
+            node.lastElementChild.textContent = label;
+            return node;
         }
-        platform.querySelector("header").append(refresh);
-        panel.replaceChildren(platform);
-        if (canEdit) {
-            const input = field("name", "Hostname", { required: true });
+
+        function announce(text, error = false) {
+            message.textContent = error ? "" : text;
+            message.hidden = !message.textContent;
+            dialogError.textContent = error ? text : "";
+            dialogError.hidden = !dialogError.textContent;
+        }
+
+        async function dialogAction(action) {
+            if (content.inert) return;
+            announce("");
+            content.inert = close.disabled = true;
+            dialog.setAttribute("aria-busy", "true");
+            try {
+                await action();
+            } catch (error) {
+                announce(error.message, true);
+            } finally {
+                content.inert = close.disabled = false;
+                dialog.removeAttribute("aria-busy");
+            }
+        }
+
+        function openDialog(label, ...body) {
+            announce("");
+            dialogTitle.textContent = label;
+            content.replaceChildren(...body);
+            if (!dialog.open) dialog.showModal();
+            (content.querySelector("input") ?? dialogTitle).focus();
+        }
+
+        function copyRecord(record, key) {
+            const label = key === "name" ? "Name" : "Value";
+            const row = createElement("dd", null, "flex min-w-0 flex-wrap items-center justify-between gap-2");
+            const value = createElement("code", record[key], "select-all wrap-anywhere text-xs");
+            const copy = button("Copy", async () => {
+                try {
+                    await navigator.clipboard.writeText(record[key]);
+                    announce(`${record.type} ${key} copied.`);
+                } catch {
+                    announce("Clipboard is unavailable. Select the record text to copy it.", true);
+                }
+            });
+            copy.setAttribute("aria-label", `Copy ${record.type} ${label.toLowerCase()}`);
+            row.append(value, copy);
+            const entry = createElement("div", null, "min-w-0");
+            entry.append(createElement("dt", label, "text-xs text-neutral-500 dark:text-fg-dim"), row);
+            return entry;
+        }
+
+        function recordCard(record, label) {
+            const section = createElement("section", null, "min-w-0 space-y-2 rounded-lg border border-neutral-200 p-3 dark:border-white/10");
+            const fields = createElement("dl", null, "grid gap-2");
+            fields.append(copyRecord(record, "name"), copyRecord(record, "value"));
+            section.append(title(`${record.type} · ${label}`), fields);
+            return section;
+        }
+
+        function showDNS(item) {
+            const ownership = item.records.find(record => record.type === "TXT");
+            const cname = item.target && item.records.find(record => record.type === "CNAME");
+            const address = item.ipv4 && { type: "A", name: item.name, value: item.ipv4 };
+            const records = [];
+            if (ownership && !item.verifiedAt) records.push(recordCard(ownership, "Ownership verification"));
+            if (address || cname) {
+                records.push(note("Add one routing record at your DNS provider. Use DNS-only mode and remove conflicting A, AAAA, or CNAME records for this hostname."));
+                if (address) records.push(recordCard(address, "Root domain or subdomain"));
+                if (cname) records.push(recordCard(cname, "Subdomain"));
+            } else {
+                records.push(note("Deploy this service to get its routing records."));
+            }
+            const controls = createElement("footer", null, "flex flex-wrap gap-2 border-t border-neutral-200 pt-4 dark:border-white/10");
+            controls.append(button("Refresh status", () => void dialogAction(async () => {
+                await refreshDomain(item.id);
+                announce("Domain status refreshed.");
+            })));
+            if (canEdit && workerOnline && data.available && item.status !== "verifying") {
+                controls.append(button("Check DNS", () => void dialogAction(async () => {
+                    await mutate("POST", path + "/domains/" + item.id + "/verify");
+                    item.status = "verifying";
+                    item.detail = "";
+                    render();
+                    showDNS(item);
+                    announce("DNS check queued.");
+                }), { primary: !active(item) }));
+            }
+            openDialog(item.name, badge(item),
+                ...(item.detail ? [note(item.detail)] : []),
+                values([["Ownership", item.verifiedAt ? "Verified" : "Pending"],
+                    ["HTTPS", active(item) ? "Active" : item.status === "verified" ? "Provisioning" : "Pending"],
+                    ["Last checked", dateLabel(item.checkedAt)],
+                    ...(active(item) && item.certificateExpiresAt ? [["Certificate expires", dateLabel(item.certificateExpiresAt)]] : [])]),
+                ...records, controls);
+        }
+
+        async function refreshDomain(id) {
+            data = await read("/domains");
+            render();
+            const item = data.items.find(item => item.id === id && item.status !== "deleting");
+            if (item) showDNS(item);
+            else dialog.close();
+        }
+
+        function addDomain() {
+            const input = field("name", "Domain name", { required: true });
             Object.assign(input.querySelector("input"), {
                 placeholder: "app.example.com", maxLength: 254, autocomplete: "off", spellcheck: false,
             });
-            panel.append(settingsCard("Add a custom domain", "resource-add-domain",
-                form([input, note("Enter a domain or subdomain you own, such as example.com or app.example.com.")],
-                    "Add domain", ({ name }) => save("POST", "/domains", { name: name.trim() },
-                        "Domain added. Follow the DNS instructions below.", domains))));
+            openDialog("Add domain", note("Enter a root domain or subdomain you control."),
+                form([input], "Add domain", ({ name }) => void dialogAction(async () => {
+                    const { item } = await mutate("POST", path + "/domains", { name: name.trim() });
+                    data.items.push(item);
+                    render();
+                    showDNS(item);
+                    announce("Domain added. Configure DNS to activate it.");
+                })));
         }
-        if (!data.items.length) panel.append(note("No custom domains yet."));
-        for (const item of data.items) {
-            const details = settingsCard(item.name, "resource-domain-" + item.id,
-                values([["DNS", labels[item.status] ?? item.status], ["HTTPS", labels[item.certificateStatus] ?? item.certificateStatus]]));
-            const body = details.querySelector(".application-settings-section-body");
-            if (item.detail) body.append(note(item.detail));
-            if (item.status !== "deleting") {
-                const records = item.records.filter(record => record.type === "TXT" || item.target);
-                if (item.ipv4) records.push({ type: "A", name: item.name, value: item.ipv4 });
-                const dns = createElement("details", null, "space-y-2");
-                dns.open = !active(item);
-                dns.append(createElement("summary", "DNS records", "cursor-pointer text-sm font-semibold"),
-                    note(item.target
-                        ? "Add the TXT record to prove ownership. For routing, use either the CNAME or the A record in DNS-only mode. For a root domain, use the A record or a flattened CNAME if your provider supports it."
-                        : "Add the TXT record to prove ownership. Deploy this service to get its routing record."),
-                    table(["Type", "Name", "Value", ""], records.map(record => {
-                        const copy = button("Copy value", () => void run(async () => {
-                            await navigator.clipboard.writeText(record.value);
-                            status.textContent = `${record.type} record value copied.`;
-                        }));
-                        copy.setAttribute("aria-label", `Copy ${record.type} value for ${item.name}`);
-                        return [record.type, record.name, record.value, copy];
-                    })));
-                body.append(dns);
-                const controls = [];
-                const domainURL = safeURL("https://" + item.name);
-                if (active(item) && domainURL) {
-                    const visit = link("Open domain", domainURL);
-                    visit.target = "_blank";
-                    visit.rel = "noopener noreferrer";
-                    controls.push(visit);
-                }
-                if (canEdit && workerOnline && data.available && item.status !== "verifying") {
-                    controls.push(button("Verify DNS", () => save("POST", "/domains/" + item.id + "/verify",
-                        {}, "Verification queued.", domains)));
-                }
-                if (canEdit) controls.push(button("Remove domain", () => {
-                    if (!confirm(`Remove ${item.name} from this service?`)) return;
-                    save("DELETE", "/domains/" + item.id, { confirm: item.name }, "Domain removal queued.", domains);
-                }));
-                if (controls.length) body.append(actions(...controls));
+
+        function render() {
+            const refresh = button("Refresh status", () => void run(async () => {
+                data = await read("/domains");
+                render();
+                requestAnimationFrame(() => panel.querySelector("[data-domain-refresh]")?.focus());
+                status.textContent = "Domain status refreshed.";
+            }));
+            refresh.dataset.domainRefresh = "";
+            const custom = settingsCard("Custom domains", "resource-custom-domains");
+            const header = custom.querySelector("header");
+            header.classList.add("flex-wrap", "gap-2");
+            const actions = createElement("div", null, "flex flex-wrap gap-2");
+            actions.append(refresh);
+            if (canEdit) {
+                const add = button("Add domain", addDomain, { primary: true });
+                add.setAttribute("aria-haspopup", "dialog");
+                actions.append(add);
             }
-            panel.append(details);
+            header.append(actions);
+            const body = custom.querySelector(".application-settings-section-body");
+            if (!data.items.length) body.append(note("No custom domains yet."));
+            for (const item of data.items) {
+                const row = createElement("div", null, "flex min-w-0 flex-wrap items-center justify-between gap-3 border-b border-neutral-200 pb-3 last:border-b-0 last:pb-0 dark:border-white/10");
+                const info = createElement("div", null, "min-w-0 space-y-1");
+                info.append(createElement("p", item.name, "wrap-anywhere font-semibold"), badge(item));
+                const controls = createElement("div", null, "flex flex-wrap gap-2");
+                if (item.status !== "deleting") {
+                    const dns = button(active(item) ? "View DNS" : "Configure DNS", () => showDNS(item));
+                    dns.setAttribute("aria-haspopup", "dialog");
+                    controls.append(dns);
+                    const domainURL = active(item) && safeURL("https://" + item.name);
+                    if (domainURL) {
+                        const visit = link("Open domain", domainURL);
+                        visit.target = "_blank";
+                        visit.rel = "noopener noreferrer";
+                        controls.append(visit);
+                    }
+                    if (canEdit) controls.append(button("Remove", () => {
+                        openDialog("Remove domain", note(`Remove ${item.name} from ${service.name}? Openstead will remove its route.`),
+                            button("Remove domain", () => void dialogAction(async () => {
+                                await mutate("DELETE", path + "/domains/" + item.id, { confirm: item.name });
+                                item.status = "deleting";
+                                dialog.close();
+                                render();
+                                panel.querySelector("[data-domain-refresh]").focus();
+                                status.textContent = "Domain removal queued.";
+                            })));
+                    }));
+                }
+                row.append(info, controls);
+                body.append(row);
+            }
+            if (data.items.length && !workerOnline) body.append(note("DNS checks and route changes resume when the deployment worker is available."));
+
+            const publicURL = safeURL(data.platformUrl);
+            const hostname = publicURL ? new URL(publicURL).hostname : "";
+            const platformAddress = publicURL && data.platformEnabled
+                ? link(hostname, publicURL)
+                : note(hostname || "Deploy this service to get an Openstead address.");
+            platformAddress.classList.add("normal-case!", "wrap-anywhere");
+            const platform = settingsCard("Openstead subdomain", "resource-platform-domain", platformAddress);
+            const platformBody = platform.querySelector(".application-settings-section-body");
+            if (hostname) platformBody.append(note(data.platformEnabled ? "Enabled" : "Disabled"));
+            const platformBusy = ["queued", "running"].includes(data.platformStatus);
+            if (platformBusy) platformBody.append(note("Updating the Openstead subdomain…"));
+            if (data.platformError) platformBody.append(note(data.platformError));
+            if (hostname && canEdit && workerOnline && !platformBusy) {
+                const toggle = button(data.platformEnabled ? "Disable subdomain" : "Enable subdomain", () => {
+                    if (data.platformEnabled && !confirm("Disable the Openstead subdomain? Your custom domains will remain active.")) return;
+                    save("PATCH", "", { configuration: { platformDomainEnabled: !data.platformEnabled } },
+                        "Subdomain update queued.", domains);
+                });
+                toggle.disabled = data.platformEnabled && !data.items.some(active);
+                platformBody.append(toggle);
+                if (toggle.disabled) platformBody.append(note("Activate HTTPS on a custom domain before disabling the Openstead subdomain."));
+            }
+            panel.replaceChildren(custom, platform);
         }
-        if (data.items.length && !workerOnline) panel.append(note("DNS checks and route changes resume when the deployment worker is available."));
+
+        render();
     }
 
     async function backups() {

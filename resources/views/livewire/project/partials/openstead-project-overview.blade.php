@@ -77,6 +77,8 @@
                                         <a :href="service.href" x-text="service.name" class="block truncate font-semibold hover:underline focus-visible:outline-2 focus-visible:outline-accent"></a>
                                         <a x-show="service.domain" :href="service.domain" x-text="service.domain ? new URL(service.domain).hostname : ''"
                                             target="_blank" rel="noopener noreferrer" class="block truncate text-xs text-neutral-500 hover:underline dark:text-fg-dim"></a>
+                                        <a x-show="service.domainsHref" :href="service.domainsHref || null"
+                                            :aria-label="'Domains for ' + service.name" class="inline-block text-xs text-neutral-600 underline underline-offset-2 dark:text-fg-dim">Domains</a>
                                     </div>
                                 </div>
                             </td>

@@ -90,6 +90,22 @@
             <div class="application-settings-section-body space-y-3"></div>
         </section>
     </template>
+    <template data-resource-domain-badge>
+        <x-status-badge dynamic>
+            <span class="size-1.5 shrink-0 rounded-full" aria-hidden="true"></span>
+            <span></span>
+        </x-status-badge>
+    </template>
+    <dialog data-resource-domain-dialog aria-labelledby="managed-domain-title"
+        class="m-auto max-h-[calc(100dvh-2rem)] w-[min(42rem,calc(100%_-_2rem))] overflow-y-auto rounded-xl border border-neutral-200 bg-white p-5 text-black shadow-xl backdrop:bg-black/40 dark:border-white/10 dark:bg-panel dark:text-fg">
+        <header class="mb-4 flex items-start justify-between gap-3">
+            <h2 id="managed-domain-title" data-resource-domain-title class="min-w-0 wrap-anywhere text-lg font-semibold" tabindex="-1"></h2>
+            <form method="dialog"><button type="submit" class="button">Close</button></form>
+        </header>
+        <div data-resource-domain-content class="space-y-4"></div>
+        <p data-resource-domain-message role="status" class="mt-3 text-sm" hidden></p>
+        <p data-resource-domain-error role="alert" class="mt-3 text-sm text-error" hidden></p>
+    </dialog>
 
     <div data-resource-layout class="application-settings-workspace mt-4 w-full min-w-0 max-w-none lg:mt-0" hidden>
         <section class="application-settings-section min-w-0" data-resource-panel-shell aria-labelledby="managed-resource-panel">
