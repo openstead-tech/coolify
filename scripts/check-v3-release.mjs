@@ -39,6 +39,12 @@ async function checkGateway() {
     const repair = new URL(diagnosis.href.replace(/diagnosis$/, 'repair'));
     assert.equal((await get(repair)).status, 401, 'Repair previews require authentication');
     assert.equal((await get(repair, { method: 'DELETE' })).status, 403, 'Repair route rejects unsupported mutations');
+    const agent = await get(new URL('/agent', origin));
+    assert.ok([200, 302].includes(agent.status), 'Agent page or sign-in redirect');
+    if (agent.status === 302) assert.match(agent.headers.get('location') ?? '', /\/login(?:\?|$)/);
+    else assert.match(await agent.text(), /data-openstead-agent/, 'Agent workspace');
+    const explanation = new URL(diagnosis.href.replace(/diagnosis$/, 'explanation'));
+    assert.equal((await get(explanation)).status, 401, 'AI explanations require authentication');
     console.log('Customer gateway checks passed.');
 }
 

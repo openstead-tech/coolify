@@ -120,6 +120,7 @@
                     'Workspace' => [
                         ['label' => 'Dashboard', 'icon' => 'dashboard', 'href' => route('dashboard', $workspaceQuery), 'active' => request()->is('/', 'dashboard/*', 'canvas')],
                         ['label' => 'Projects', 'icon' => 'projects', 'href' => route('project.index', $workspaceQuery), 'active' => request()->is('projects', 'projects/*', 'project/*')],
+                        ['label' => 'Agent', 'icon' => 'code', 'href' => '/agent'.($workspaceQuery ? '?'.http_build_query($workspaceQuery) : ''), 'active' => request()->query('step') === 'openstead-agent', 'navigate' => false, 'visible' => !$native],
                         ['label' => 'Monitoring', 'icon' => 'graph', 'children' => [
                             ['label' => 'Analytics', 'icon' => 'analytics', 'href' => $opensteadPage('analytics'), 'active' => $opensteadActive('analytics'), 'navigate' => false, 'visible' => $teamWide],
                             ['label' => 'Usage', 'icon' => 'graph', 'href' => $opensteadPage('usage'), 'active' => $opensteadActive('usage'), 'navigate' => false, 'visible' => $teamWide],

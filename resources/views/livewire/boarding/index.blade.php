@@ -1,8 +1,11 @@
 @php($isService = request()->query('step') === 'openstead-service' || request()->query('service'))
+@php($isAgent = request()->query('step') === 'openstead-agent')
 @php($isWorkspace = request()->query('step') === 'openstead-workspace')
-<x-slot:title>{{ $isWorkspace ? 'Workspace' : ($isService ? 'Configuration' : 'New resource') }} | Openstead</x-slot>
+<x-slot:title>{{ $isAgent ? 'Agent' : ($isWorkspace ? 'Workspace' : ($isService ? 'Configuration' : 'New resource')) }} | Openstead</x-slot>
 
-@if ($isWorkspace)
+@if ($isAgent)
+    <x-openstead-agent />
+@elseif ($isWorkspace)
     <x-openstead-workspace />
 @elseif ($isService)
     <x-openstead-service />

@@ -16,7 +16,7 @@ function destination(params) {
     const next = params.get('next');
     if (!next || !next.startsWith('/') || next.startsWith('//') || next.includes('\\')) return '/';
     const url = new URL(next, location.origin);
-    return url.origin === location.origin && ['/projects', '/onboarding', '/dashboard/canvas', '/dashboard/billing', '/invite'].includes(url.pathname)
+    return url.origin === location.origin && ['/projects', '/onboarding', '/dashboard/canvas', '/dashboard/billing', '/agent', '/invite'].includes(url.pathname)
         ? url.pathname + url.search : '/';
 }
 
