@@ -36,6 +36,9 @@ async function checkGateway() {
     const diagnosis = new URL(`/openstead-api/api/v1/workspaces/${fixtureId}/services/${fixtureId}/deploys/${fixtureId}/diagnosis`, origin);
     assert.equal((await get(diagnosis)).status, 401, 'Deployment diagnosis requires authentication');
     assert.equal((await get(diagnosis, { method: 'POST' })).status, 403, 'Deployment diagnosis is read-only');
+    const repair = new URL(diagnosis.href.replace(/diagnosis$/, 'repair'));
+    assert.equal((await get(repair)).status, 401, 'Repair previews require authentication');
+    assert.equal((await get(repair, { method: 'DELETE' })).status, 403, 'Repair route rejects unsupported mutations');
     console.log('Customer gateway checks passed.');
 }
 
