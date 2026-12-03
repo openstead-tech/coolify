@@ -261,7 +261,7 @@ function install(root) {
         container.hidden = false;
     }
 
-    async function members() {
+    async function renderMembers() {
         const { members } = await read("/members");
         const roles = [["developer", "Developer"], ["viewer", "Viewer"]];
         if (workspace.role === "owner") roles.push(["admin", "Admin"]);
@@ -271,10 +271,10 @@ function install(root) {
                 const box = createElement("details");
                 box.append(createElement("summary", "Change role", "button cursor-pointer"), form([
                     field("role", "Role", { value: member.role, options: roles }),
-                ], "Save", data => save("PATCH", "/members/" + member.id, data, members)));
+                ], "Save", data => save("PATCH", "/members/" + member.id, data, renderMembers)));
                 actions.append(box, button("Remove", () => {
                     if (confirmed("Type the member’s email to remove them.", member.email))
-                        save("DELETE", "/members/" + member.id, { confirm: member.email }, members, "Member removed.");
+                        save("DELETE", "/members/" + member.id, { confirm: member.email }, renderMembers, "Member removed.");
                 }));
             }
             return [member.name, member.email, member.role, member.mfaEnabled ? "Enabled" : "Off", actions];
@@ -284,12 +284,12 @@ function install(root) {
         panel.append(heading("Invitations"), table(["Email", "Role", "Status", "Expires", ""], invitations.map(item => [
             item.email, item.role, item.status, displayDate(item.expiresAt),
             button("Revoke", () => {
-                if (confirm(`Revoke the invitation for ${item.email}?`)) save("DELETE", "/invitations/" + item.id, {}, members, "Invitation revoked.");
+                if (confirm(`Revoke the invitation for ${item.email}?`)) save("DELETE", "/invitations/" + item.id, {}, renderMembers, "Invitation revoked.");
             }),
         ]), "No pending invitations."), form([
             field("email", "Email", { type: "email", required: true }), field("role", "Role", { value: "developer", options: roles }),
         ], "Invite", data => {
-            save("POST", "/invitations", data, members, "Invitation created.");
+            save("POST", "/invitations", data, renderMembers, "Invitation created.");
         }));
     }
 
@@ -583,7 +583,7 @@ function install(root) {
     const apiKeys = () => renderApiTokens(panel, status, workspace, writable);
 
     const sections = new Map(Object.entries({
-        settings, billing, "workspace-danger": workspaceDanger, members, activity, usage, analytics: monitoring, security: monitoring, github,
+        settings, billing, "workspace-danger": workspaceDanger, members: renderMembers, activity, usage, analytics: monitoring, security: monitoring, github,
         "env-groups": sharedVariables, notifications, templates, blueprints, storage, profile, "api-keys": apiKeys, "account-security": accountSecurity, help,
         ...Object.fromEntries(Object.keys(integrationKinds).map(key => [key, integrations])),
     }));
