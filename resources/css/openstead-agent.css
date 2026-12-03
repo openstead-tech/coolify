@@ -69,10 +69,19 @@
     width: 100%;
     min-height: 3.75rem;
     padding: .38rem .52rem;
-    resize: vertical;
+    max-height: 9rem;
+    resize: none;
+    field-sizing: content;
+    border: 0;
     background: transparent;
     outline: none;
+    box-shadow: none;
     font-size: .95rem;
+}
+
+.openstead-agent-composer textarea:focus {
+    outline: none;
+    box-shadow: none;
 }
 
 .openstead-agent-toolbar {
