@@ -11,7 +11,13 @@
                     <circle cx="12" cy="12" r="5" />
                 </svg>
             </div>
-            <h1 id="openstead-agent-title">How can Agent help?</h1>
+            @php($firstName = \Illuminate\Support\Str::of(auth()->user()?->name ?? '')->trim()->before(' '))
+            <h1 id="openstead-agent-title">
+                @if ($firstName->isNotEmpty())
+                    Hi {{ $firstName }},<br>
+                @endif
+                What would you like to do?
+            </h1>
             <div class="openstead-agent-suggestions" aria-label="Suggested actions">
                 <button type="button" data-agent-action="diagnosis">Why did my last deploy fail?</button>
                 <button type="button" data-agent-action="repair">Review a suggested fix</button>

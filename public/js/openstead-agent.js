@@ -192,6 +192,14 @@ function mount() {
     root.querySelectorAll("[data-agent-action]").forEach(button => {
         button.addEventListener("click", () => void runSuggested(button.dataset.agentAction));
     });
+    root.addEventListener("click", event => {
+        if (!context.contains(event.target) && !event.target.closest("[data-agent-action]")) context.open = false;
+    });
+    context.addEventListener("keydown", event => {
+        if (event.key !== "Escape" || !context.open) return;
+        context.open = false;
+        context.querySelector("summary").focus();
+    });
     workspace.addEventListener("change", () => void selectContext(workspace.value));
     service.addEventListener("change", () => void selectContext(workspace.value, service.value));
     deployment.addEventListener("change", () => {

@@ -155,4 +155,5 @@
 @media (max-width: 640px) {
     .openstead-agent { align-items: start; padding-top: 2rem; }
     .openstead-agent-intro { margin-bottom: 1.4rem; }
+    .openstead-agent-picker { top: calc(100% + .5rem); bottom: auto; }
 }
