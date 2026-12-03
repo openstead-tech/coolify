@@ -16,13 +16,54 @@ function destination(params) {
     const next = params.get('next');
     if (!next || !next.startsWith('/') || next.startsWith('//') || next.includes('\\')) return '/';
     const url = new URL(next, location.origin);
-    return url.origin === location.origin && ['/projects', '/onboarding', '/dashboard/canvas', '/dashboard/billing'].includes(url.pathname)
+    return url.origin === location.origin && ['/projects', '/onboarding', '/dashboard/canvas', '/dashboard/billing', '/invite'].includes(url.pathname)
         ? url.pathname + url.search : '/';
+}
+
+async function mountInvitation(root) {
+    const token = new URLSearchParams(location.search).get('token');
+    const status = root.querySelector('[data-auth-status]');
+    const accept = root.querySelector('[data-invite-accept]');
+    const signIn = root.querySelector('[data-invite-sign-in]');
+    function show(message) {
+        status.textContent = message;
+        status.hidden = false;
+    }
+    if (!/^[A-Za-z0-9_-]{20,128}$/.test(token ?? '')) {
+        show('This invitation link is invalid. Ask a workspace admin for a new link.');
+        return;
+    }
+    const signInUrl = href('/login', { next: href('/invite', { token }) });
+    signIn.href = signInUrl;
+    try {
+        await request('/api/me');
+    } catch (error) {
+        if (error.status === 401) signIn.hidden = false;
+        else show(error.message);
+        return;
+    }
+    accept.hidden = false;
+    accept.onclick = async () => {
+        accept.disabled = true;
+        try {
+            const { workspaceId } = await post('/api/invitations/accept', { token });
+            location.replace(href('/projects', { workspace: workspaceId }));
+        } catch (error) {
+            if (error.status === 401) location.replace(signInUrl);
+            else notify(error.message, 'danger');
+        } finally {
+            accept.disabled = false;
+        }
+    };
 }
 
 function mount(root) {
     const params = new URLSearchParams(location.search);
     const mode = root.dataset.mode;
+    if (mode === 'invite') {
+        void mountInvitation(root);
+        return;
+    }
     const form = root.querySelector('[data-auth-form]');
     const status = root.querySelector('[data-auth-status]');
     const passkey = root.querySelector('[data-auth-passkey]');

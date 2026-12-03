@@ -6,14 +6,19 @@
     'two-factor-challenge' => 'mfa',
     default => 'login',
 })
-@if ($renderPreview)
+@if ($renderPreview && $mode !== 'invite')
     @php($mode = $mode === 'confirm-code' ? 'confirm-code' : 'email-code')
 @endif
 <x-layout-simple>
-    <x-auth.shell title="Openstead" description="Sign in to manage your projects and services.">
-        <script type="module" src="{{ asset('js/openstead-auth.js') }}"></script>
+    <x-auth.shell :title="$mode === 'invite' ? 'Workspace invitation' : 'Openstead'"
+        :description="$mode === 'invite' ? 'Sign in with the email address that received the invitation.' : 'Sign in to manage your projects and services.'">
+        <script type="module" src="{{ asset('js/openstead-auth.js').'?v='.substr(sha1_file(public_path('js/openstead-auth.js')), 0, 12) }}"></script>
         <div data-openstead-auth data-mode="{{ $mode }}" class="flex flex-col gap-4">
             <p role="status" data-auth-status class="text-sm" hidden></p>
+            @if ($mode === 'invite')
+                <x-forms.button type="button" data-invite-accept class="w-full justify-center" isHighlighted hidden>Accept invitation</x-forms.button>
+                <a data-invite-sign-in class="button w-full justify-center" hidden>Sign in</a>
+            @endif
             @if (in_array($mode, ['login', 'register', 'forgot', 'reset', 'mfa', 'verify', 'complete-signup', 'email-code', 'confirm-code'], true))
                 <form method="post" data-auth-form class="flex flex-col gap-4">
                     @if (in_array($mode, ['login', 'register', 'forgot', 'complete-signup', 'email-code'], true))
@@ -77,7 +82,7 @@
             @elseif ($mode === 'login')
                 <span>New to Openstead?</span>
                 <a href="/register" class="auth-text-link">Create an account</a>
-            @else
+            @elseif ($mode !== 'invite')
                 <a href="/login" class="auth-text-link">Back to sign in</a>
             @endif
         </x-slot:footer>

@@ -24,6 +24,11 @@ async function checkGateway() {
         assert.equal((await get(new URL(path, origin))).status, 404, path);
     }));
     assert.equal((await get(new URL('/login', origin))).status, 200, 'Managed login');
+    const invitation = await get(new URL('/invite?token=preview-smoke-fixture', origin));
+    assert.equal(invitation.status, 200, 'Managed invitation page');
+    assert.match(await invitation.text(), /data-mode="invite"/, 'Managed invitation flow');
+    assert.equal((await get(new URL('/openstead-api/api/invitations/accept', origin))).status, 403,
+        'Invitation acceptance requires POST');
     assert.equal((await get(new URL('/site.webmanifest', origin))).status, 200, 'Dashboard assets');
     assert.equal((await get(new URL('/login', origin), { method: 'POST' })).status, 403, 'Native login');
     assert.equal((await get(new URL('/openstead-api/api/v1/catalog', origin))).status, 401, 'Managed API authentication');
