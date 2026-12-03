@@ -205,7 +205,9 @@ function install(root) {
             buildsAvailable = capabilities.builds;
             status.textContent = workerOnline ? "" : "Managed deployments are currently unavailable. You can save a draft.";
             const githubResult = overview.selected === returnWorkspace && returning.get("github");
-            githubStatus = { connected: "GitHub connected.", cancelled: "GitHub connection cancelled." }[githubResult] ?? "";
+            githubStatus = "";
+            if (githubResult === "connected") githubStatus = "GitHub connected.";
+            if (githubResult === "cancelled") githubStatus = "GitHub connection cancelled.";
             status.textContent = [status.textContent, githubStatus].filter(Boolean).join(" ");
             preferences();
             create.hidden = false;
