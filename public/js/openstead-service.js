@@ -308,7 +308,7 @@ function install(root) {
                 if (!["failed", "live", "superseded", "cancelled"].includes(deployment.status) && !deployment.cancelRequested) {
                     panel.append(button("Cancel deployment", () => {
                         if (confirm("Cancel this deployment?")) save("POST", "/deploys/" + releaseId + "/cancel", {},
-                            () => location.reload(), "Cancellation requested.");
+                            "Cancellation requested.", () => location.reload());
                     }));
                 }
                 if (deployment.canRollback && service.liveDeploymentId !== releaseId) {
@@ -699,7 +699,8 @@ function install(root) {
         const action = service.archived ? "restore" : "archive";
         panel.append(button(service.archived ? "Restore service" : "Archive service", () => {
             if (confirm(`Confirm ${action} for ${service.name}?`))
-                save("POST", "/" + action, {}, () => location.reload());
+                save("POST", "/" + action, {}, service.archived ? "Service restored." : "Service archived.",
+                    () => location.reload());
         }));
         panel.append(form([field("confirm", "Type " + service.name + " to confirm", { required: true })], "Delete service",
             data => void run(async () => {
@@ -723,13 +724,13 @@ function install(root) {
             item.name, item.configuration.command, `${item.configuration.timeoutSeconds} seconds`,
             writable && workerOnline ? button("Run", () => save("POST", "/runs", {
                 command: item.configuration.command, timeoutSeconds: item.configuration.timeoutSeconds,
-            }, () => location.assign(href("runs")), "Run queued.")) : "—",
+            }, "Run queued.", () => location.assign(href("runs")))) : "—",
         ]), "No tasks configured."));
         if (writable) panel.append(form([field("name", "Name", { required: true }), field("command", "Command", { required: true }),
             field("timeoutSeconds", "Timeout (seconds)", { value: 3600, type: "number", required: true })],
         "Add task", ({ name, command, timeoutSeconds }) => save("POST", "/jobs", {
             name, configuration: { command, timeoutSeconds: Number(timeoutSeconds) },
-        }, scheduledTasks, "Task saved.")));
+        }, "Task saved.", scheduledTasks)));
     }
 
     async function persistentStorage() {
@@ -740,7 +741,7 @@ function install(root) {
             field("name", "Name", { required: true }), field("mountPath", "Mount path", { value: "/var/data", required: true }),
             field("sizeGb", "Size (GB)", { value: "5", type: "number", required: true }),
         ], "Add storage", ({ name, mountPath, sizeGb }) => save("POST", "/disks",
-            { name, configuration: { mountPath, sizeGb: Number(sizeGb) } }, persistentStorage, "Storage configuration saved.")));
+            { name, configuration: { mountPath, sizeGb: Number(sizeGb) } }, "Storage configuration saved.", persistentStorage)));
     }
 
     async function previews() {

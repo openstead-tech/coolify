@@ -408,8 +408,10 @@
         <script defer data-domain="app.coolify.io" src="https://analytics.coollabs.io/js/plausible.js"></script>
     @endif
     @auth
-        <script type="text/javascript" src="{{ URL::asset('js/echo.js') }}"></script>
-        <script type="text/javascript" src="{{ URL::asset('js/pusher.js') }}"></script>
+        @unless (\App\Support\OpensteadSession::enabled())
+            <script type="text/javascript" src="{{ URL::asset('js/echo.js') }}"></script>
+            <script type="text/javascript" src="{{ URL::asset('js/pusher.js') }}"></script>
+        @endunless
         <script type="text/javascript" src="{{ URL::asset('js/apexcharts.js') }}"></script>
         <script type="text/javascript" src="{{ URL::asset('js/purify.min.js') }}"></script>
     @endauth
@@ -531,7 +533,7 @@
                 return item;
             }));
         }
-        @auth
+        @if (auth()->check() && ! \App\Support\OpensteadSession::enabled())
             window.Pusher = Pusher;
             const EchoConstructor = typeof Echo === 'function' ? Echo : Echo.default;
             window.Echo = new EchoConstructor({
@@ -560,7 +562,7 @@
                 // Maximum number of reconnection attempts
                 maxAttempts: 15
             });
-        @endauth
+        @endif
         let checkHealthInterval = null;
         let checkIfIamDeadInterval = null;
 
