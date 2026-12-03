@@ -1,102 +1,113 @@
 .openstead-agent {
+    --agent-line: light-dark(#dedede, #373739);
+    --agent-muted: light-dark(#5d5d61, #acacaf);
+    --agent-surface: light-dark(#fff, #1c1d1e);
+    --agent-hover: light-dark(#eeeef0, #2c2c2e);
+    --agent-accent: light-dark(#4f55c7, #a7aafd);
     display: grid;
-    min-height: calc(100dvh - 9rem);
-    padding: clamp(1rem, 4vw, 4rem) 0;
+    min-height: calc(100dvh - 7rem);
     align-items: center;
+    color: light-dark(#1d1d20, #f4f4f5);
 }
 
 .openstead-agent-layout {
-    width: min(100%, 45rem);
+    width: min(100%, 42rem);
     min-width: 0;
     margin-inline: auto;
+    padding-block: 2rem 3rem;
 }
 
-.openstead-agent-intro { margin-bottom: 2.25rem; }
+.openstead-agent-intro { margin-bottom: 2.9rem; }
 .openstead-agent-mark {
-    display: grid;
-    width: 2.6rem;
-    height: 2.6rem;
-    margin-bottom: 1.1rem;
-    place-items: center;
-    border-radius: .85rem;
-    background: light-dark(#eee7fb, #2e2440);
-    color: light-dark(#5824a0, #d7b8ff);
+    display: block;
+    margin-bottom: 1.25rem;
+    mix-blend-mode: multiply;
 }
+.dark .openstead-agent-mark { filter: invert(1); mix-blend-mode: screen; }
 
 .openstead-agent-intro h1 {
     margin: 0;
-    font-size: clamp(1.95rem, 5vw, 3rem);
-    line-height: 1.04;
-    letter-spacing: -.045em;
+    font-size: clamp(1.65rem, 3.7vw, 1.9rem);
+    font-weight: 600;
+    line-height: 1.13;
+    letter-spacing: -.035em;
 }
 
 .openstead-agent-suggestions {
     display: flex;
     flex-wrap: wrap;
-    gap: .45rem;
-    margin-top: 1.35rem;
+    gap: .42rem;
+    max-width: 35rem;
+    margin-top: 1.6rem;
 }
 
 .openstead-agent-suggestions button,
 .openstead-agent-context summary {
-    border: 1px solid light-dark(#dfdbe5, #44404a);
-    border-radius: 999px;
-    padding: .42rem .78rem;
-    background: light-dark(#fff, #222126);
+    display: inline-flex;
+    align-items: center;
+    gap: .45rem;
+    color: var(--agent-muted);
     cursor: pointer;
-    font-size: .82rem;
-    line-height: 1.3;
+    font-size: .8rem;
+    line-height: 1.25;
+}
+
+.openstead-agent-suggestions button {
+    min-height: 2rem;
+    padding: .35rem .7rem;
+    border: 1px solid var(--agent-line);
+    border-radius: 999px;
+}
+
+.openstead-agent-suggestions .openstead-agent-suggestion-primary {
+    color: inherit;
+    font-weight: 600;
 }
 
 .openstead-agent-suggestions button:hover,
 .openstead-agent-context summary:hover {
-    border-color: light-dark(#9267c2, #ac82d7);
+    color: inherit;
+    background: var(--agent-hover);
 }
 
 .openstead-agent-composer {
-    overflow: visible;
-    padding: .7rem;
-    border: 1px solid light-dark(#d8d3df, #48414f);
-    border-radius: 1.15rem;
-    background: light-dark(#fff, #201e24);
-    box-shadow: 0 10px 35px -20px #32204050;
+    padding: .55rem .65rem .45rem;
+    border: 1px solid var(--agent-line);
+    border-radius: .95rem;
+    background: var(--agent-surface);
 }
 
-.openstead-agent-composer:focus-within { border-color: light-dark(#9866ce, #ae81db); }
+.openstead-agent-composer:focus-within { border-color: var(--agent-accent); }
 
 .openstead-agent-composer textarea {
     display: block;
     width: 100%;
-    min-height: 3.75rem;
-    padding: .38rem .52rem;
+    min-height: 2.9rem;
     max-height: 9rem;
+    padding: .1rem .2rem .4rem;
     resize: none;
     field-sizing: content;
     border: 0;
     background: transparent;
     outline: none;
     box-shadow: none;
-    font-size: .95rem;
+    font-size: .83rem;
 }
 
-.openstead-agent-composer textarea:focus {
-    outline: none;
-    box-shadow: none;
-}
+.openstead-agent-composer textarea:focus { outline: none; box-shadow: none; }
 
 .openstead-agent-toolbar {
     display: flex;
-    min-height: 2.15rem;
-    gap: .6rem;
+    min-height: 1.82rem;
+    gap: .55rem;
     align-items: center;
 }
 
 .openstead-agent-context { position: relative; min-width: 0; }
 .openstead-agent-context summary {
-    display: flex;
-    max-width: 12rem;
-    align-items: center;
-    gap: .38rem;
+    max-width: 10rem;
+    padding: .36rem .25rem;
+    border-radius: .33rem;
     list-style: none;
 }
 .openstead-agent-context summary::-webkit-details-marker { display: none; }
@@ -111,32 +122,44 @@
     width: min(18rem, calc(100vw - 4.5rem));
     gap: .42rem;
     padding: .85rem;
-    border: 1px solid light-dark(#dbd5e3, #48414f);
-    border-radius: .9rem;
-    background: light-dark(#fff, #27242d);
+    border: 1px solid var(--agent-line);
+    border-radius: .7rem;
+    background: var(--agent-surface);
     box-shadow: 0 12px 32px #0002;
     font-size: .8rem;
 }
 
 .openstead-agent-picker select { width: 100%; margin-bottom: .3rem; }
-.openstead-agent-mode { font-size: .78rem; color: light-dark(#67616e, #beb6c6); }
+.openstead-agent-provider,
+.openstead-agent-mode {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: .35rem;
+    padding-inline-start: .58rem;
+    border-inline-start: 1px solid var(--agent-line);
+    color: var(--agent-muted);
+    font-size: .77rem;
+}
+.openstead-agent-provider[data-available="true"] svg { color: var(--agent-accent); }
+
 .openstead-agent-send {
     display: grid;
-    flex: 0 0 2.05rem;
-    height: 2.05rem;
+    flex: 0 0 1.75rem;
+    height: 1.75rem;
     margin-inline-start: auto;
     place-items: center;
-    border-radius: .62rem;
-    background: light-dark(#562598, #dcbfff);
-    color: light-dark(#fff, #21162d);
+    border-radius: .38rem;
+    background: var(--agent-accent);
+    color: light-dark(#fff, #1b1a32);
     cursor: pointer;
 }
 
-.openstead-agent-send:disabled { opacity: .42; cursor: default; }
+.openstead-agent-send:disabled { background: var(--agent-hover); color: var(--agent-muted); cursor: default; }
 .openstead-agent-note {
-    margin: .65rem .15rem 0;
-    color: light-dark(#615b6b, #c5bcce);
-    font-size: .78rem;
+    margin: .6rem .15rem 0;
+    color: var(--agent-muted);
+    font-size: .72rem;
     text-align: center;
 }
 
@@ -149,20 +172,29 @@
 .openstead-agent-message {
     min-width: 0;
     padding: .85rem 1rem;
-    border: 1px solid light-dark(#dfdbe5, #443d4e);
-    border-radius: 1rem;
-    background: light-dark(#fff, #242127);
+    border: 1px solid var(--agent-line);
+    border-radius: .8rem;
+    background: var(--agent-surface);
     overflow-wrap: anywhere;
 }
 .openstead-agent-message--user {
     justify-self: end;
     max-width: min(92%, 36rem);
-    background: light-dark(#f2eafa, #352845);
+    background: var(--agent-hover);
     white-space: pre-wrap;
+}
+.openstead-agent-layout:has(.openstead-agent-thread:not(:empty)) .openstead-agent-intro {
+    margin-bottom: 1.25rem;
 }
 
 @media (max-width: 640px) {
-    .openstead-agent { align-items: start; padding-top: 2rem; }
-    .openstead-agent-intro { margin-bottom: 1.4rem; }
+    .openstead-agent { min-height: calc(100dvh - 6rem); }
+    .openstead-agent-layout { padding-block: 1.75rem 4rem; }
+    .openstead-agent-intro { margin-bottom: 1.85rem; }
+    .openstead-agent-suggestions { margin-top: 1.2rem; }
     .openstead-agent-picker { top: calc(100% + .5rem); bottom: auto; }
+}
+
+@media (max-width: 390px) {
+    .openstead-agent-mode { display: none; }
 }

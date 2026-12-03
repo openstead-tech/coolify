@@ -17,7 +17,7 @@ function mount() {
     const picker = root.querySelector("[data-agent-picker]");
     const context = root.querySelector("[data-agent-context]");
     const contextName = root.querySelector("[data-agent-context-name]");
-    const mode = root.querySelector("[data-agent-mode]");
+    const provider = root.querySelector("[data-agent-provider]");
     const status = root.querySelector("[data-agent-status]");
     const thread = root.querySelector("[data-agent-result]");
     const [workspace, service, deployment] = picker.querySelectorAll("select");
@@ -28,7 +28,7 @@ function mount() {
 
     function updateComposer() {
         send.disabled = asking || !current?.modelAvailable || !input.value.trim();
-        mode.textContent = current?.modelAvailable ? "OpenRouter · Deployment review" : "Deployment review";
+        provider.dataset.available = current?.modelAvailable ? "true" : "false";
     }
 
     function options(select, placeholder, entries, selected) {
@@ -129,6 +129,11 @@ function mount() {
     }
 
     async function runSuggested(action) {
+        if (action === "context") {
+            context.open = true;
+            context.querySelector("summary").focus();
+            return;
+        }
         if (!current && latestFailure) {
             const pending = selectContext(workspace.value, service.value, latestFailure);
             const version = sequence;
