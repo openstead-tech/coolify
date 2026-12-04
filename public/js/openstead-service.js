@@ -1,8 +1,8 @@
 import { diagnosisEvidence, repairReview } from "./openstead-repair.js";
 import { mutate, post, recordId, request } from "./openstead-api.js";
 import { notify, button, createElement, field, form, link, safeURL, servicePageURL, table, urlFor, values } from "./openstead-ui.js?v=routes-1";
-import { watchDeployment } from "./openstead-deployment-progress.js";
-import { logConsole } from "./openstead-log-console.js";
+import { watchDeployment } from "./openstead-deployment-progress.js?v=observability-1";
+import { logConsole } from "./openstead-log-console.js?v=observability-1";
 
 const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
@@ -330,44 +330,53 @@ function install(root) {
     }
 
     async function deployments() {
-        const cursor = query.get("cursor");
-        const data = await read(cursor ? urlFor("/deploys", { cursor }) : "/deploys");
-        const rows = data.items.map(item => [
-            item.status, item.commitMessage || item.commitSha?.slice(0, 8), item.branch,
-            date.format(new Date(item.createdAt)),
-            link("View deployment", href("deployments", { deployment: item.id })),
-        ]);
         if (releaseId) {
             panel.innerHTML = `
-                <section class="space-y-3" hidden>
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                        <h3 tabindex="-1" class="text-base font-semibold">Deployment progress</h3>
-                        <p data-deployment-state role="status" class="rounded-md border border-neutral-200 px-2.5 py-1 text-sm font-semibold dark:border-white/10">Loading…</p>
+                <section class="space-y-4" hidden>
+                    <div class="openstead-release-summary">
+                        <div class="openstead-release-heading">
+                            <h3 tabindex="-1">Release details</h3>
+                            <p data-deployment-state role="status" class="openstead-release-state">Loading…</p>
+                        </div>
+                        <dl data-deployment-metadata class="openstead-release-metadata"></dl>
+                        <ol data-deployment-steps aria-label="Deployment stages" class="openstead-release-stages" hidden></ol>
+                        <p data-deployment-detail class="openstead-release-detail"></p>
                     </div>
-                    <ol data-deployment-steps aria-label="Deployment stages" class="flex flex-wrap gap-1.5" hidden></ol>
-                    <p data-deployment-detail class="text-sm"></p>
-                    <div data-deployment-logs></div>
+                    <details class="openstead-release-output" open>
+                        <summary>Logs from this deployment</summary>
+                        <div data-deployment-logs></div>
+                    </details>
                     <p data-deployment-refresh-error role="status" class="text-sm text-error"></p>
                     <button data-deployment-retry type="button" class="button" hidden>Retry status</button>
-                    <a data-deployment-open class="button" target="_blank" rel="noopener noreferrer" hidden>Open app</a>
                 </section>`;
             const release = panel.firstElementChild;
+            const actions = createElement("nav", null, "flex flex-wrap items-center gap-2");
+            actions.setAttribute("aria-label", "Deployment actions");
+            actions.append(link("All deployments", href("deployments")),
+                link("Runtime logs", href("logs", { deployment: releaseId })));
+            const app = link("Open app", "#");
+            app.dataset.deploymentOpen = "";
+            app.target = "_blank";
+            app.rel = "noopener noreferrer";
+            app.hidden = true;
+            actions.append(app);
+            release.prepend(actions);
             const diagnosis = deploymentDiagnosis();
             release.append(diagnosis);
             watchDeployment(release, { workspaceId, serviceId, deploymentId: releaseId, request,
                 onStatus: status => { diagnosis.hidden = status !== "failed"; } });
             if (!databases.has(service.kind) && service.configuration.sourceType !== "image")
-                panel.append(link("Build logs for this deployment", href("build-logs", { deployment: releaseId })));
+                actions.append(link("Build logs", href("build-logs", { deployment: releaseId })));
             if (writable && workerOnline) {
                 const { deployment } = await read("/deploys/" + releaseId);
                 if (!["failed", "live", "superseded", "cancelled"].includes(deployment.status) && !deployment.cancelRequested) {
-                    panel.append(button("Cancel deployment", () => {
+                    actions.append(button("Cancel deployment", () => {
                         if (confirm("Cancel this deployment?")) save("POST", "/deploys/" + releaseId + "/cancel", {},
                             "Cancellation requested.", () => location.reload());
                     }));
                 }
                 if (deployment.canRollback && service.liveDeploymentId !== releaseId) {
-                    panel.append(button("Rollback to this release", () => void run(async () => {
+                    actions.append(button("Rollback to this release", () => void run(async () => {
                         if (prompt("Type the service name to deploy this release again.") !== service.name) return;
                         const { deployment } = await post(path + "/deploys/" + releaseId + "/rollback",
                             { confirm: service.name, requestId: crypto.randomUUID() });
@@ -375,9 +384,20 @@ function install(root) {
                     })));
                 }
             }
-        } else {
-            panel.replaceChildren();
+            return;
         }
+        panel.replaceChildren();
+        const cursor = query.get("cursor");
+        const data = await read(cursor ? urlFor("/deploys", { cursor }) : "/deploys");
+        const rows = data.items.map(item => {
+            const status = createElement("span", item.status === "live" ? "Live" : item.status, "openstead-release-state");
+            status.dataset.state = item.status;
+            return [
+                status, item.commitMessage || item.commitSha?.slice(0, 8), item.branch,
+                date.format(new Date(item.createdAt)),
+                link("View deployment", href("deployments", { deployment: item.id })),
+            ];
+        });
         panel.append(table(["Status", "Commit", "Branch", "Created", "Logs"], rows, "No deployments yet."));
         if (data.page?.nextCursor) panel.append(link("Older deployments", href("deployments", { cursor: data.page.nextCursor })));
         if (cursor) panel.append(link("Latest deployments", href("deployments")));
@@ -387,39 +407,84 @@ function install(root) {
         const source = tab === "build-logs" ? "build" : "runtime";
         const search = query.get("search")?.slice(0, 200) ?? "";
         const hours = ["1", "24", "168", "720"].includes(query.get("hours")) ? query.get("hours") : releaseId ? "720" : "24";
+        const level = ["info", "warning", "error"].includes(query.get("level")) ? query.get("level") : "";
         const params = new URLSearchParams({ source, hours, limit: "200" });
         if (search) params.set("search", search);
+        if (level) params.set("level", level);
         if (releaseId) params.set("deployment", releaseId);
-        const controls = form([
-            field("search", "Search log messages", { value: search }),
-            field("hours", "Log period", { value: hours, options: [["1", "Last hour"], ["24", "Last 24 hours"], ["168", "Last 7 days"], ["720", "Last 30 days"]] }),
-        ], "Apply filters", data => location.assign(href(tab, { ...data, ...(releaseId && { deployment: releaseId }) })));
-        const output = logConsole(tab === "build-logs" ? "Build logs" : "Runtime logs", {
-            follow: source === "runtime",
-            refresh: () => void refresh(),
+        const controls = createElement("form", null, "openstead-log-filters");
+        const term = createElement("input", null, "input");
+        term.type = "search";
+        term.name = "search";
+        term.value = search;
+        term.maxLength = 200;
+        term.placeholder = "Search log messages";
+        term.setAttribute("aria-label", "Search log messages");
+        const period = field("hours", "Time range", { value: hours, options: [
+            ["1", "Last hour"], ["24", "Last 24 hours"], ["168", "Last 7 days"], ["720", "Last 30 days"],
+        ] }).querySelector("select");
+        period.setAttribute("aria-label", "Time range");
+        const severity = field("level", "Log level", { value: level, options: [
+            ["", "All levels"], ["info", "Info"], ["warning", "Warning"], ["error", "Error"],
+        ] }).querySelector("select");
+        severity.setAttribute("aria-label", "Log level");
+        controls.append(term, period, severity, button("Apply", null, { submit: true }));
+        controls.addEventListener("submit", event => {
+            event.preventDefault();
+            location.assign(href(tab, { ...Object.fromEntries(new FormData(controls)), deployment: releaseId }));
         });
-        panel.replaceChildren(controls);
-        if (releaseId) panel.append(link("Show logs from all deployments", href(tab)));
+        period.addEventListener("change", () => controls.requestSubmit());
+        severity.addEventListener("change", () => controls.requestSubmit());
+        let live = source === "runtime" && !releaseId;
+        const output = logConsole(tab === "build-logs" ? "Build logs" : "Runtime logs", {
+            follow: live,
+            inspect: source === "runtime",
+            filters: controls,
+            releaseLink: deployment => href("deployments", { deployment }),
+            refresh: () => void refresh(),
+            ...(source === "runtime" && { liveChanged(active) {
+                live = active;
+                clearTimeout(refreshTimer);
+                if (active) void refresh();
+            } }),
+            older: () => void refresh(true),
+        });
+        panel.replaceChildren();
+        if (releaseId) {
+            const scope = createElement("nav", null, "flex flex-wrap gap-2");
+            scope.setAttribute("aria-label", "Log scope");
+            scope.append(link("Deployment details", href("deployments", { deployment: releaseId })), link("All deployments’ logs", href(tab)));
+            panel.append(scope);
+        }
         const logStatus = note("");
         logStatus.setAttribute("role", "status");
         panel.append(output.element, logStatus);
         let cursor;
+        let olderCursor;
         let lines = [];
         let refreshing = false;
         let refreshTimer;
-        async function refresh() {
+        async function refresh(prepend = false) {
             if (refreshing || !output.element.isConnected) return;
             refreshing = true;
             clearTimeout(refreshTimer);
-            let delay = source === "runtime" && !releaseId ? 10000 : 0;
+            let delay = 10000;
             try {
-                if (cursor != null) params.set("after", cursor);
-                const data = await read("/logs?" + params);
+                const requestParams = new URLSearchParams(params);
+                if (prepend && olderCursor) requestParams.set("before", olderCursor);
+                else if (cursor != null) requestParams.set("after", cursor);
+                const data = await read("/logs?" + requestParams);
+                if (prepend || cursor == null) olderCursor = data.olderCursor;
+                if (!prepend) cursor = data.cursor ?? cursor;
                 if (data.items.length || !lines.length) {
-                    lines = [...lines, ...data.items].slice(-500);
-                    output.update(lines, data.reason || "No matching log lines.");
+                    lines = prepend ? [...data.items, ...lines] : [...lines, ...data.items];
+                    if (lines.length > 2000) {
+                        lines = prepend ? lines.slice(0, 2000) : lines.slice(-2000);
+                        if (prepend) cursor = lines.at(-1).id;
+                        else olderCursor = lines[0].id;
+                    }
+                    output.update(lines, { empty: data.reason || "No matching log lines.", hasOlder: !!olderCursor, prepend });
                 }
-                cursor = data.cursor ?? cursor;
                 logStatus.textContent = "";
                 if (data.hasMore) delay = 250;
             } catch (error) {
@@ -427,7 +492,7 @@ function install(root) {
                 if ([401, 403, 404].includes(error.status)) delay = 0;
             } finally {
                 refreshing = false;
-                if (delay && output.element.isConnected) refreshTimer = setTimeout(refresh, delay);
+                if (delay && live && output.element.isConnected) refreshTimer = setTimeout(refresh, delay);
             }
         }
         await refresh();

@@ -1,4 +1,4 @@
-import { logConsole } from "./openstead-log-console.js";
+import { logConsole } from "./openstead-log-console.js?v=observability-1";
 
 const terminal = new Set(["live", "failed", "cancelled", "superseded"]);
 const labels = {
@@ -20,9 +20,10 @@ export function watchDeployment(panel, { workspaceId, serviceId, deploymentId, r
     const path = `/api/v1/workspaces/${workspaceId}/services/${serviceId}`;
     const state = panel.querySelector("[data-deployment-state]");
     const detail = panel.querySelector("[data-deployment-detail]");
-    const logs = logConsole("Deployment logs", { follow: true, refresh: () => void refresh() });
+    const logs = logConsole("Deployment output", { follow: true, find: true, refresh: () => void refresh() });
     panel.querySelector("[data-deployment-logs]").append(logs.element);
     const steps = panel.querySelector("[data-deployment-steps]");
+    const metadata = panel.querySelector("[data-deployment-metadata]");
     const refreshError = panel.querySelector("[data-deployment-refresh-error]");
     const retry = panel.querySelector("[data-deployment-retry]");
     const open = panel.querySelector("[data-deployment-open]");
@@ -41,10 +42,30 @@ export function watchDeployment(panel, { workspaceId, serviceId, deploymentId, r
         try {
             const { deployment } = await request(path + "/deploys/" + deploymentId);
             state.textContent = labels[deployment.status] ?? deployment.status;
+            state.dataset.state = deployment.status;
+            const duration = deployment.startedAt && deployment.finishedAt
+                ? Math.max(0, Math.round((new Date(deployment.finishedAt) - new Date(deployment.startedAt)) / 1000))
+                : null;
+            const fields = [
+                ["Created", new Date(deployment.createdAt).toLocaleString()],
+                ["Trigger", deployment.trigger.replaceAll("_", " ")],
+                ...(deployment.commitSha ? [["Commit", deployment.commitSha.slice(0, 8)]] : []),
+                ...(deployment.commitSha && deployment.branch ? [["Branch", deployment.branch]] : []),
+                ...(duration != null ? [["Duration", duration < 60 ? `${duration}s` : `${Math.floor(duration / 60)}m ${duration % 60}s`]] : []),
+            ];
+            metadata.replaceChildren(...fields.map(([name, value]) => {
+                const field = document.createElement("div");
+                const title = document.createElement("dt");
+                const text = document.createElement("dd");
+                title.textContent = name;
+                text.textContent = value;
+                field.append(title, text);
+                return field;
+            }));
             const stages = [...new Set((deployment.steps ?? []).map(step => step.name))];
             steps.replaceChildren(...stages.map(name => {
                 const item = document.createElement("li");
-                item.className = "rounded-md border border-neutral-200 px-2 py-1 text-xs dark:border-white/10";
+                item.className = "openstead-release-stage";
                 if (name === deployment.status) {
                     item.classList.add("font-semibold");
                     item.setAttribute("aria-current", "step");
@@ -72,7 +93,8 @@ export function watchDeployment(panel, { workspaceId, serviceId, deploymentId, r
             const batch = await request(path + "/logs?" + query);
             if (batch.items.length || !entries.length) {
                 entries = [...entries, ...batch.items].slice(-500);
-                logs.update(entries, terminal.has(deployment.status) ? "No deployment logs were recorded." : "Waiting for deployment output…");
+                logs.update(entries, { empty: terminal.has(deployment.status)
+                    ? "No deployment logs were recorded." : "Waiting for deployment output…" });
             }
             cursor = batch.cursor;
             refreshError.textContent = "";

@@ -1,65 +1,180 @@
-import { button, createElement, notify } from "./openstead-ui.js";
+import { button, createElement, link, notify } from "./openstead-ui.js";
 
-const time = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
+const time = new Intl.DateTimeFormat(undefined, {
+    hour: "2-digit", minute: "2-digit", second: "2-digit", fractionalSecondDigits: 3, hourCycle: "h23",
+});
 const stamp = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "medium" });
 const sourceLabels = { build: "Build", runtime: "Runtime", system: "Platform" };
-const levelColors = { error: "text-red-300", warning: "text-amber-300", warn: "text-amber-300" };
+const dockerTimestamp = /^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z) (.*)$/s;
 
-export function logConsole(label, { follow = false, refresh } = {}) {
-    const section = createElement("section", null, "min-w-0 overflow-hidden rounded-xl border border-neutral-200 bg-white dark:border-white/10 dark:bg-panel");
-    const toolbar = createElement("header", null, "flex flex-wrap items-center justify-between gap-2 border-b border-neutral-200 p-3 dark:border-white/10");
-    const heading = createElement("h3", label, "text-sm font-semibold");
-    const actions = createElement("div", null, "flex flex-wrap items-center gap-1.5");
-    const count = createElement("span", "", "px-1 text-xs text-neutral-500");
-    const scroll = createElement("div", null, "max-h-[34rem] min-h-44 overflow-auto bg-[#171a1e] p-2 text-[#edf0f3] font-mono text-xs leading-6");
+function logPresentation(item) {
+    const raw = item.source === "runtime" ? dockerTimestamp.exec(item.message) : null;
+    const timestamp = new Date(raw?.[1] || item.timestamp);
+    const message = raw?.[2] || item.message;
+    const level = ["error", "fatal", "critical"].includes(item.level) ? "error"
+        : ["warn", "warning"].includes(item.level) ? "warning" : item.level;
+    return { timestamp, message, level };
+}
+
+function tool(text, callback) {
+    const control = button(text, callback);
+    control.classList.add("openstead-log-tool");
+    return control;
+}
+
+export function logConsole(label, { inspect = false, follow = false, refresh, liveChanged, older,
+    releaseLink, filters, find = false } = {}) {
+    const section = createElement("section", null, "openstead-log-console");
+    if (!inspect) section.classList.add("openstead-log-output");
+    const toolbar = createElement("header", null, "openstead-log-toolbar");
+    const heading = createElement("h3", label, "openstead-log-title");
+    const actions = createElement("div", null, "openstead-log-actions");
+    const scroll = createElement("div", null, "openstead-log-scroll");
+    const columns = createElement("div", null, "openstead-log-columns");
+    columns.setAttribute("aria-hidden", "true");
+    for (const name of inspect ? ["Time", "Level", "Message"] : ["Time", "Output"])
+        columns.append(createElement("span", name));
+    const rows = createElement("ol", null, "openstead-log-rows");
+    const empty = createElement("p", "Loading logs…", "openstead-log-empty");
+    const body = createElement("div", null, "openstead-log-body");
+    const inspector = createElement("aside", null, "openstead-log-inspector");
+    inspector.hidden = true;
+    inspector.setAttribute("aria-label", "Log details");
     scroll.tabIndex = 0;
-    scroll.setAttribute("role", "region");
     scroll.setAttribute("aria-label", label);
-    const rows = createElement("ol", null, "m-0 list-none p-0");
-    const empty = createElement("p", "Loading logs…", "p-3 text-sm text-neutral-300");
-    scroll.append(empty, rows);
+    scroll.setAttribute("role", "region");
+    scroll.append(columns, empty, rows);
+    body.append(scroll, inspector);
     let entries = [];
-    const tail = button(follow ? "Following" : "Follow", () => {
-        follow = !follow;
-        tail.textContent = follow ? "Following" : "Follow";
-        tail.setAttribute("aria-pressed", String(follow));
-        if (follow) scroll.scrollTop = scroll.scrollHeight;
-    });
-    tail.setAttribute("aria-pressed", String(follow));
-    const copy = button("Copy logs", async () => {
+    let selected;
+    let canLoadOlder = false;
+    let reason = "Loading logs…";
+    let search;
+    const copy = tool("Copy", async () => {
+        const lines = visibleEntries().map(item => {
+            const { timestamp, message, level } = logPresentation(item);
+            return `${timestamp.toISOString()} [${item.source}/${level}] ${message}`;
+        });
         try {
-            await navigator.clipboard.writeText(entries.map(item =>
-                `${item.timestamp} [${item.source}/${item.level}] ${item.message}`).join("\n"));
+            await navigator.clipboard.writeText(lines.join("\n"));
             notify("Logs copied.");
         } catch {
-            notify("Could not copy logs. You can select the log text and copy it.", "danger");
+            notify("Could not copy logs. Select the text to copy it.", "danger");
         }
     });
-    actions.append(count, tail, copy);
-    if (refresh) actions.append(button("Refresh", refresh));
-    toolbar.append(heading, actions);
-    section.append(toolbar, scroll);
+    copy.setAttribute("aria-label", "Copy visible logs");
+    copy.disabled = true;
+    const trail = tool(liveChanged ? "Live" : "Follow", () => {
+        setFollowing(!follow);
+        liveChanged?.(follow);
+    });
+    trail.classList.add("openstead-log-live");
+    const history = older && tool("Load older", older);
+    if (history) history.hidden = true;
+
+    function setFollowing(active) {
+        follow = active;
+        trail.setAttribute("aria-pressed", String(active));
+        trail.title = liveChanged ? (active ? "Pause live updates" : "Resume live updates")
+            : (active ? "Stop following the latest output" : "Follow the latest output");
+        if (active) scroll.scrollTop = scroll.scrollHeight;
+    }
+
+    function visibleEntries() {
+        const query = search?.value.trim().toLowerCase();
+        return query ? entries.filter(item => item.message.toLowerCase().includes(query)) : entries;
+    }
+
+    function showDetails(item, trigger) {
+        if (!item) {
+            selected = undefined;
+            inspector.hidden = true;
+            inspector.replaceChildren();
+            return;
+        }
+        selected = item.id;
+        const { timestamp, message, level } = logPresentation(item);
+        const heading = createElement("div", null, "openstead-log-inspector-heading");
+        heading.append(createElement("h4", "Log details"), tool("Close", () => {
+            showDetails();
+            render();
+            rows.querySelector(`[data-log-id="${item.id}"]`)?.focus();
+        }));
+        const metadata = createElement("dl", null, "openstead-log-metadata");
+        for (const [name, value] of [["Time", stamp.format(timestamp)], ["Level", level],
+            ["Source", sourceLabels[item.source] || item.source]]) {
+            metadata.append(createElement("dt", name), createElement("dd", value));
+        }
+        inspector.replaceChildren(heading, metadata, createElement("pre", message, "openstead-log-full-message"));
+        if (item.deploymentId && releaseLink) inspector.append(link("View deployment", releaseLink(item.deploymentId)));
+        inspector.hidden = false;
+        rows.querySelector('[aria-expanded="true"]')?.setAttribute("aria-expanded", "false");
+        trigger.setAttribute("aria-expanded", "true");
+    }
+
+    function render() {
+        const items = visibleEntries();
+        if (selected && !items.some(item => item.id === selected)) showDetails();
+        empty.hidden = !!items.length;
+        empty.textContent = search?.value && entries.length ? "No lines match your search." : reason;
+        copy.disabled = !items.length;
+        if (history) history.hidden = !canLoadOlder;
+        const fragment = document.createDocumentFragment();
+        for (const item of items) {
+            const { timestamp, message, level } = logPresentation(item);
+            const row = createElement("li");
+            const content = createElement(inspect ? "button" : "div", null, "openstead-log-row");
+            content.dataset.level = level;
+            if (inspect) {
+                content.type = "button";
+                content.dataset.logId = item.id;
+                content.setAttribute("aria-expanded", String(selected === item.id));
+                content.addEventListener("click", () => showDetails(item, content));
+            }
+            const clock = createElement("time", time.format(timestamp), "openstead-log-time");
+            clock.dateTime = timestamp.toISOString();
+            clock.title = stamp.format(timestamp);
+            const output = createElement("span", null, "openstead-log-message");
+            if (inspect) content.append(clock, createElement("span", level, "openstead-log-tag"), output);
+            else {
+                content.append(clock, output);
+                if (item.source === "system" || item.source === "runtime") {
+                    output.append(createElement("span", sourceLabels[item.source], "openstead-output-source"));
+                }
+            }
+            output.append(document.createTextNode(message));
+            row.append(content);
+            fragment.append(row);
+        }
+        const focused = document.activeElement?.dataset.logId;
+        rows.replaceChildren(fragment);
+        if (focused) rows.querySelector(`[data-log-id="${focused}"]`)?.focus({ preventScroll: true });
+        if (follow) scroll.scrollTop = scroll.scrollHeight;
+    }
+
+    if (find) {
+        search = createElement("input", null, "openstead-log-search");
+        search.type = "search";
+        search.placeholder = "Find in loaded output";
+        search.setAttribute("aria-label", "Find in loaded output");
+        search.addEventListener("input", render);
+    }
+    actions.append(trail, copy);
+    if (history) actions.append(history);
+    if (refresh) actions.append(tool("Refresh", refresh));
+    toolbar.append(heading, ...(search ? [search] : []), actions);
+    section.append(toolbar, ...(filters ? [filters] : []), body);
+    setFollowing(follow);
 
     return {
         element: section,
-        update(items, message = "No matching log lines.") {
+        update(items, { empty: emptyMessage = "No matching log lines.", hasOlder = false, prepend = false } = {}) {
+            const bottom = scroll.scrollHeight - scroll.scrollTop;
             entries = items;
-            count.textContent = items.length ? `${items.length} shown` : "";
-            copy.disabled = !items.length;
-            empty.hidden = !!items.length;
-            empty.textContent = message;
-            rows.replaceChildren(...items.map(item => {
-                const row = createElement("li", null, "grid grid-cols-[auto_1fr] gap-x-2 rounded px-2 hover:bg-white/5 sm:grid-cols-[auto_5rem_minmax(0,1fr)]");
-                const timestamp = new Date(item.timestamp);
-                const clock = createElement("time", time.format(timestamp), "text-neutral-400 tabular-nums");
-                clock.dateTime = item.timestamp;
-                clock.title = stamp.format(timestamp);
-                const source = createElement("span", sourceLabels[item.source] ?? item.source, "text-neutral-300");
-                const message = createElement("span", item.message, "col-span-2 min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere] sm:col-span-1 " + (levelColors[item.level] ?? ""));
-                row.append(clock, source, message);
-                return row;
-            }));
-            if (follow) scroll.scrollTop = scroll.scrollHeight;
+            reason = emptyMessage;
+            canLoadOlder = hasOlder;
+            render();
+            if (prepend) scroll.scrollTop = Math.max(0, scroll.scrollHeight - bottom);
         },
     };
 }
