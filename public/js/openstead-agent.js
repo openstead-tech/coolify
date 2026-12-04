@@ -1,3 +1,4 @@
+import { mountAgentSetup } from "./openstead-agent-setup.js?v=1";
 import { recordId, request } from "./openstead-api.js";
 import { createElement, link, urlFor } from "./openstead-ui.js";
 import { diagnosisEvidence, repairReview } from "./openstead-repair.js";
@@ -194,6 +195,8 @@ function mount() {
         event.preventDefault();
         if (!send.disabled) composer.requestSubmit();
     });
+    mountAgentSetup(root, workspace, load);
+
     root.querySelectorAll("[data-agent-action]").forEach(button => {
         button.addEventListener("click", () => void runSuggested(button.dataset.agentAction));
     });
