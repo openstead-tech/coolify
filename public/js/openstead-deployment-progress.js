@@ -1,3 +1,5 @@
+import { logConsole } from "./openstead-log-console.js";
+
 const terminal = new Set(["live", "failed", "cancelled", "superseded"]);
 const labels = {
     queued: "Queued",
@@ -18,7 +20,9 @@ export function watchDeployment(panel, { workspaceId, serviceId, deploymentId, r
     const path = `/api/v1/workspaces/${workspaceId}/services/${serviceId}`;
     const state = panel.querySelector("[data-deployment-state]");
     const detail = panel.querySelector("[data-deployment-detail]");
-    const logs = panel.querySelector("[data-deployment-logs]");
+    const logs = logConsole("Deployment logs", { follow: true, refresh: () => void refresh() });
+    panel.querySelector("[data-deployment-logs]").append(logs.element);
+    const steps = panel.querySelector("[data-deployment-steps]");
     const refreshError = panel.querySelector("[data-deployment-refresh-error]");
     const retry = panel.querySelector("[data-deployment-retry]");
     const open = panel.querySelector("[data-deployment-open]");
@@ -26,22 +30,36 @@ export function watchDeployment(panel, { workspaceId, serviceId, deploymentId, r
     let entries = [];
     let failures = 0;
     let running = false;
+    let timer;
 
     async function refresh() {
         if (running || !panel.isConnected) return;
+        clearTimeout(timer);
         running = true;
         retry.hidden = true;
         let delay;
         try {
             const { deployment } = await request(path + "/deploys/" + deploymentId);
             state.textContent = labels[deployment.status] ?? deployment.status;
+            const stages = [...new Set((deployment.steps ?? []).map(step => step.name))];
+            steps.replaceChildren(...stages.map(name => {
+                const item = document.createElement("li");
+                item.className = "rounded-md border border-neutral-200 px-2 py-1 text-xs dark:border-white/10";
+                if (name === deployment.status) {
+                    item.classList.add("font-semibold");
+                    item.setAttribute("aria-current", "step");
+                }
+                item.textContent = labels[name] ?? name;
+                return item;
+            }));
+            steps.hidden = !stages.length;
             onStatus?.(deployment.status);
             const reason = deployment.failure?.message || deployment.error;
             detail.textContent = deployment.status === "failed" && reason
                 ? [failureLabels[deployment.failure?.source], reason].filter(Boolean).join(" · ")
                 : deployment.blockedReason ?? "";
 
-            if (deployment.status === "live") {
+            if (deployment.status === "live" && open.hidden) {
                 const { service } = await request(path);
                 if (service.liveDeploymentId === deploymentId && /^https?:\/\//i.test(service.url ?? "")) {
                     open.href = service.url;
@@ -52,9 +70,9 @@ export function watchDeployment(panel, { workspaceId, serviceId, deploymentId, r
             const query = new URLSearchParams({ deployment: deploymentId, limit: "100", hours: "720" });
             if (cursor != null) query.set("after", cursor);
             const batch = await request(path + "/logs?" + query);
-            if (batch.items.length) {
-                entries = [...entries, ...batch.items.map(({ source, message }) => `[${source}] ${message}`)].slice(-300);
-                logs.textContent = entries.join("\n");
+            if (batch.items.length || !entries.length) {
+                entries = [...entries, ...batch.items].slice(-500);
+                logs.update(entries, terminal.has(deployment.status) ? "No deployment logs were recorded." : "Waiting for deployment output…");
             }
             cursor = batch.cursor;
             refreshError.textContent = "";
@@ -72,7 +90,7 @@ export function watchDeployment(panel, { workspaceId, serviceId, deploymentId, r
             }
         } finally {
             running = false;
-            if (delay) setTimeout(refresh, delay);
+            if (delay && panel.isConnected) timer = setTimeout(refresh, delay);
         }
     }
 

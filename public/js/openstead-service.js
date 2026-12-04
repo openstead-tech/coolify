@@ -2,11 +2,13 @@ import { diagnosisEvidence, repairReview } from "./openstead-repair.js";
 import { mutate, post, recordId, request } from "./openstead-api.js";
 import { notify, button, createElement, field, form, link, safeURL, table, urlFor, values } from "./openstead-ui.js";
 import { watchDeployment } from "./openstead-deployment-progress.js";
+import { logConsole } from "./openstead-log-console.js";
 
 const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 const bytes = value => `${number.format(value / 1024 ** 2)} MiB`;
 const databases = new Set(["postgres", "mysql", "redis"]);
+const databaseLabels = { postgres: "PostgreSQL", mysql: "MySQL", redis: "Redis" };
 const website = new Set(["web", "static"]);
 
 function install(root) {
@@ -58,6 +60,8 @@ function install(root) {
     let role;
     let writable = false;
     let workerOnline = false;
+    let capabilities = {};
+    let regions = [];
     let running = false;
     let deployKey;
     let actionKey;
@@ -124,8 +128,12 @@ function install(root) {
     async function general() {
         const config = service.configuration;
         const isDatabase = databases.has(service.kind);
-        const destination = [note("Openstead Managed"), values([
-            ["Region", service.deployedRegion ?? config.region], ["Health", service.healthStatus ?? service.status],
+        const region = service.deployedRegion || config.region;
+        const regionLabel = regions.find(item => item.id === region)?.name || region;
+        const observed = service.healthStatus || service.displayStatus || service.status || "Unknown";
+        const health = observed === "ready" ? "Healthy" : observed.replaceAll("_", " ").replace(/^./, letter => letter.toUpperCase());
+        const destination = [values([
+            ["Region", regionLabel], ["Health", health],
         ])];
         const appURL = safeURL(service.url);
         if (appURL && website.has(service.kind)) destination.push(link(new URL(appURL).host, appURL));
@@ -133,9 +141,21 @@ function install(root) {
         if (service.runtimeDetail) destination.push(note(service.runtimeDetail));
         const name = writable ? field("name", "Name", { value: service.name, required: true })
             : values([["Name", service.name]]);
-        const details = settingsCard(isDatabase ? "Database details" : "Application details", "resource-details-section", name);
+        const databaseDetails = isDatabase ? values([
+            ["Engine", databaseLabels[service.kind]],
+            ...(service.internalPort ? [["Port", service.internalPort]] : []),
+        ]) : null;
+        const details = settingsCard(isDatabase ? "Database details" : "Application details", "resource-details-section",
+            ...(databaseDetails ? [name, databaseDetails] : [name]));
         const access = settingsCard("Access", "resource-access-section", ...destination);
         panel.replaceChildren(details, access);
+        if (isDatabase && role !== "viewer") {
+            try {
+                access.querySelector(".application-settings-section-body").append(await connectionDetails());
+            } catch (error) {
+                access.querySelector(".application-settings-section-body").append(note(error.message), link("Open Connections", href("connections")));
+            }
+        }
         if (!workerOnline) panel.append(note("Deployment workers are unavailable in this environment."));
         const operationId = query.get("operation");
         if (recordId.test(operationId)) {
@@ -322,10 +342,13 @@ function install(root) {
         if (releaseId) {
             panel.innerHTML = `
                 <section class="space-y-3" hidden>
-                    <h3 tabindex="-1" class="text-sm font-semibold">Deployment progress</h3>
-                    <p data-deployment-state role="status">Loading deployment…</p>
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h3 tabindex="-1" class="text-base font-semibold">Deployment progress</h3>
+                        <p data-deployment-state role="status" class="rounded-md border border-neutral-200 px-2.5 py-1 text-sm font-semibold dark:border-white/10">Loading…</p>
+                    </div>
+                    <ol data-deployment-steps aria-label="Deployment stages" class="flex flex-wrap gap-1.5" hidden></ol>
                     <p data-deployment-detail class="text-sm"></p>
-                    <pre data-deployment-logs aria-label="Deployment logs" tabindex="0" class="max-h-96 overflow-auto whitespace-pre-wrap break-all text-sm">No logs yet.</pre>
+                    <div data-deployment-logs></div>
                     <p data-deployment-refresh-error role="status" class="text-sm text-error"></p>
                     <button data-deployment-retry type="button" class="button" hidden>Retry status</button>
                     <a data-deployment-open class="button" target="_blank" rel="noopener noreferrer" hidden>Open app</a>
@@ -335,7 +358,8 @@ function install(root) {
             release.append(diagnosis);
             watchDeployment(release, { workspaceId, serviceId, deploymentId: releaseId, request,
                 onStatus: status => { diagnosis.hidden = status !== "failed"; } });
-            panel.append(link("Build logs for this deployment", href("build-logs", { deployment: releaseId })));
+            if (!databases.has(service.kind) && service.configuration.sourceType !== "image")
+                panel.append(link("Build logs for this deployment", href("build-logs", { deployment: releaseId })));
             if (writable && workerOnline) {
                 const { deployment } = await read("/deploys/" + releaseId);
                 if (!["failed", "live", "superseded", "cancelled"].includes(deployment.status) && !deployment.cancelRequested) {
@@ -372,22 +396,41 @@ function install(root) {
             field("search", "Search log messages", { value: search }),
             field("hours", "Log period", { value: hours, options: [["1", "Last hour"], ["24", "Last 24 hours"], ["168", "Last 7 days"], ["720", "Last 30 days"]] }),
         ], "Apply filters", data => location.assign(href(tab, { ...data, ...(releaseId && { deployment: releaseId }) })));
-        const output = createElement("pre", "Loading logs…", "max-h-[32rem] overflow-auto whitespace-pre-wrap break-all rounded-lg border border-neutral-200 p-3 text-sm dark:border-white/10");
-        output.tabIndex = 0;
-        output.setAttribute("aria-label", tab === "build-logs" ? "Build logs" : "Runtime logs");
+        const output = logConsole(tab === "build-logs" ? "Build logs" : "Runtime logs", {
+            follow: source === "runtime",
+            refresh: () => void refresh(),
+        });
         panel.replaceChildren(controls);
         if (releaseId) panel.append(link("Show logs from all deployments", href(tab)));
-        panel.append(button("Refresh logs", () => void run(async () => refresh())), output);
+        const logStatus = note("");
+        logStatus.setAttribute("role", "status");
+        panel.append(output.element, logStatus);
         let cursor;
         let lines = [];
+        let refreshing = false;
+        let refreshTimer;
         async function refresh() {
-            if (cursor != null) params.set("after", cursor);
-            const data = await read("/logs?" + params);
-            if (data.items.length) {
-                lines = [...lines, ...data.items.map(item => `${item.timestamp} [${item.level}] ${item.message}`)].slice(-400);
+            if (refreshing || !output.element.isConnected) return;
+            refreshing = true;
+            clearTimeout(refreshTimer);
+            let delay = source === "runtime" && !releaseId ? 10000 : 0;
+            try {
+                if (cursor != null) params.set("after", cursor);
+                const data = await read("/logs?" + params);
+                if (data.items.length || !lines.length) {
+                    lines = [...lines, ...data.items].slice(-500);
+                    output.update(lines, data.reason || "No matching log lines.");
+                }
+                cursor = data.cursor ?? cursor;
+                logStatus.textContent = "";
+                if (data.hasMore) delay = 250;
+            } catch (error) {
+                logStatus.textContent = error.message;
+                if ([401, 403, 404].includes(error.status)) delay = 0;
+            } finally {
+                refreshing = false;
+                if (delay && output.element.isConnected) refreshTimer = setTimeout(refresh, delay);
             }
-            cursor = data.cursor || cursor;
-            output.textContent = lines.join("\n") || data.reason || "No matching log lines.";
         }
         await refresh();
         if (tab === "build-logs" && releaseId) {
@@ -395,7 +438,7 @@ function install(root) {
             if (deployment.status === "failed") {
                 const diagnosis = deploymentDiagnosis();
                 diagnosis.hidden = false;
-                panel.insertBefore(diagnosis, output);
+                panel.insertBefore(diagnosis, output.element);
             }
         }
     }
@@ -652,7 +695,7 @@ function install(root) {
 
     async function backups() {
         const data = await read("/backups");
-        const manage = writable && workerOnline && ["admin", "owner"].includes(role);
+        const manage = writable && workerOnline && capabilities.backups && ["admin", "owner"].includes(role);
         panel.replaceChildren(table(["Backup", "Status", "Created", "Actions"], (data.items ?? []).map(item => {
             const actions = createElement("div", null, "flex flex-wrap gap-2");
             if (manage && item.status === "complete" && (!item.expiresAt || new Date(item.expiresAt) > new Date())) {
@@ -678,6 +721,7 @@ function install(root) {
             }
             return [item.name ?? item.id, item.status, item.createdAt ? date.format(new Date(item.createdAt)) : null, actions];
         }), data.reason ?? "No database backups yet."));
+        if (!capabilities.backups) panel.prepend(note("Backup creation, downloads, and restores are unavailable in this environment."));
         if (data.restores?.length) panel.append(title("Recoveries"), table(["Database", "Status", "Created"], data.restores.map(item => [
             link(item.name, urlFor("/onboarding", { step: "openstead-service", workspace: workspaceId, service: item.serviceId })),
             item.status, date.format(new Date(item.createdAt)),
@@ -687,11 +731,20 @@ function install(root) {
     }
 
     async function connections() {
+        panel.replaceChildren(await connectionDetails());
+    }
+
+    async function connectionDetails() {
         const data = await read("/connections");
-        panel.replaceChildren(note(data.detail || (data.available ? "Database connections are available." : "No database connection is available.")),
-            values([["Internal host", data.internalHost]]));
-        if (writable && workerOnline && service.kind === "mysql" && data.available) {
-            panel.append(button("Open phpMyAdmin", () => void run(async () => {
+        const content = createElement("div", null, "space-y-3");
+        if (!data.available) {
+            content.append(note(data.detail || "Connection details appear after the database is deployed."));
+            return content;
+        }
+        content.append(note("Use the private connection string from services on this database’s private network."),
+            values([["Private host", data.internalHost], ...(service.internalPort ? [["Port", service.internalPort]] : [])]));
+        if (writable && capabilities.commands && service.kind === "mysql") {
+            content.append(button("Open phpMyAdmin", () => void run(async () => {
                 const result = await post(path + "/phpmyadmin", {});
                 if (result.state !== "ready") {
                     status.textContent = result.detail || "Preparing the database manager. Try again in a moment.";
@@ -712,18 +765,38 @@ function install(root) {
             })));
         }
         if (writable && data.credentialsAvailable) {
-            const reveal = button("Reveal connection details", () => void run(async () => {
+            const credentialsPanel = createElement("div", null, "space-y-3");
+            const reveal = button("Reveal connection string", () => void run(async () => {
                 const { credentials } = await post(path + "/connections/reveal", {});
-                const keys = [["Connection URL", credentials.url], ["Host", credentials.host], ["Port", credentials.port],
-                    ["Database", credentials.database], ["Username", credentials.user], ["Password", credentials.password]];
-                const details = values(keys.filter(([, value]) => value));
-                if (!details.children.length) {
-                    details.append(note("The backend did not return connection credentials."));
+                if (!credentials.url) {
+                    credentialsPanel.append(note("The database has no connection string yet."));
+                    return;
                 }
-                reveal.replaceWith(details, button("Hide connection details", () => void run(connections)));
+                const string = createElement("div", null, "flex flex-wrap gap-2");
+                string.append(createElement("code", credentials.url, "min-w-0 flex-1 rounded-lg border border-neutral-200 p-2 font-mono text-sm [overflow-wrap:anywhere] dark:border-white/10"),
+                    button("Copy connection string", async () => {
+                        try {
+                            await navigator.clipboard.writeText(credentials.url);
+                            notify("Connection string copied.");
+                        } catch {
+                            notify("Select and copy the connection string manually.", "danger");
+                        }
+                    }));
+                const keys = [["Database", credentials.database], ["Username", credentials.user], ["Password", credentials.password]];
+                credentialsPanel.append(title("Private connection string"), string,
+                    values(keys.filter(([, value]) => value)), button("Hide credentials", () => {
+                        credentialsPanel.replaceChildren();
+                        reveal.hidden = false;
+                        reveal.focus();
+                    }));
+                reveal.hidden = true;
+                credentialsPanel.querySelector("button").focus();
             }));
-            panel.append(reveal);
+            content.append(reveal, credentialsPanel);
+        } else if (writable) {
+            content.append(note("Application credentials are unavailable for this database."));
         }
+        return content;
     }
 
     async function runs() {
@@ -914,10 +987,11 @@ function install(root) {
         status.textContent = "";
         placeholder.hidden = false;
         try {
-            const [overview, details, { capabilities }] = await Promise.all([
+            const [overview, details, catalog] = await Promise.all([
                 request(urlFor("/api/v1/console", { mode: "overview", strict: "1", workspace: workspaceId })),
                 read(""), request("/api/v1/catalog"),
             ]);
+            ({ capabilities, regions } = catalog);
             service = details.service;
             if (overview.accessError || overview.selected !== workspaceId) throw new Error(overview.accessError || "Service unavailable.");
             role = overview.workspace.role;
@@ -951,8 +1025,10 @@ function install(root) {
                 ["events", ["Activity", events]],
                 ["usage", ["Usage", usage]],
                 ["deployments", ["Deployments", deployments]],
-                ["logs", ["Runtime Logs", () => logs("logs")]], ["build-logs", ["Build Logs", () => logs("build-logs")]],
+                ["logs", ["Runtime Logs", () => logs("logs")]],
             ]);
+            if (!databases.has(service.kind) && service.configuration.sourceType !== "image")
+                tabs.set("build-logs", ["Build Logs", () => logs("build-logs")]);
             if (website.has(service.kind)) {
                 tabs.set("analytics", ["Analytics", analytics]);
                 tabs.set("domains", ["Domains", domains]);
@@ -961,7 +1037,7 @@ function install(root) {
                 tabs.set("backups", ["Backups", backups]);
                 if (role !== "viewer") tabs.set("connections", ["Connections", connections]);
             }
-            if (["web", "private", "worker", "cron", "workflow"].includes(service.kind)) {
+            if (capabilities.schedules && ["web", "private", "worker", "cron", "workflow"].includes(service.kind)) {
                 tabs.set("runs", ["Runs", runs]);
                 tabs.set("jobs", ["Scheduled Tasks", scheduledTasks]);
             }
@@ -970,7 +1046,7 @@ function install(root) {
             if (["web", "private"].includes(service.kind) || service.configuration.repository) tabs.set("advanced", ["Advanced", advanced]);
             if (website.has(service.kind) && service.configuration.repository) tabs.set("previews", ["Preview Deployments", previews]);
             if (writable) tabs.set("danger", ["Danger Zone", danger]);
-            if (writable && ["web", "private", "worker", "postgres", "mysql", "redis"].includes(service.kind))
+            if (writable && capabilities.shell && ["web", "private", "worker", "postgres", "mysql", "redis"].includes(service.kind))
                 tabs.set("terminal", ["Terminal", terminal]);
             const requested = query.get("tab") === "compute" ? "usage" : query.get("tab");
             const active = tabs.has(requested) ? requested : releaseId ? "deployments" : "general";
