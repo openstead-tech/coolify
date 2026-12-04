@@ -1,12 +1,8 @@
 import { recordId, request } from '../../../../public/js/openstead-api.js';
-import { safeURL } from '../../../../public/js/openstead-ui.js';
+import { safeURL, servicePageURL } from '../../../../public/js/openstead-ui.js';
 
 const listURL = (workspace, project) => '/projects?' + new URLSearchParams({
   workspace, ...(project && { project }),
-});
-
-const serviceURL = (workspace, service, tab, deployment) => '/onboarding?' + new URLSearchParams({
-  step: 'openstead-service', workspace, service, ...(tab && { tab }), ...(deployment && { deployment }),
 });
 
 const activeDeployments = new Set(['queued', 'preparing', 'cloning', 'building', 'predeploy', 'deploying', 'checking']);
@@ -46,12 +42,12 @@ export async function loadOpensteadCanvas(params) {
       environment: environment ? { uuid: environment.id, name: environment.name } : null,
       context: environment?.name,
       context_link: project && listURL(workspace, project.id),
-      link: serviceURL(workspace, service.id),
+      link: servicePageURL(service.id),
       status: service.displayStatus === 'live' ? 'running' : service.displayStatus,
       urls: publicURL ? [publicURL] : [],
       deployment: deploying && service.deploymentId ? {
         status: service.displayStatus === 'queued' ? 'queued' : 'in_progress',
-        link: serviceURL(workspace, service.id, 'deployments', service.deploymentId),
+        link: servicePageURL(service.id, { tab: 'deployments', deployment: service.deploymentId }),
       } : null,
     };
   });

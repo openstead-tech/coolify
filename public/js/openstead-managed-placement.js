@@ -1,4 +1,4 @@
-import { notify } from "./openstead-ui.js";
+import { newResourceURL, notify, servicePageURL } from "./openstead-ui.js";
 import { githubPicker } from "./openstead-github-picker.js";
 
 import { post, recordId, request } from "./openstead-api.js";
@@ -26,6 +26,7 @@ function install(root) {
     const deploy = create.querySelector('[value="deploy"]');
     let workerOnline = false;
     let buildsAvailable = false;
+    let capacity = { canDeploy: true };
     let githubStatus = "";
     const firstHeading = heading.textContent;
     let configuring = !hasSource;
@@ -82,7 +83,7 @@ function install(root) {
         const project = overview?.projects.find(({ id }) => id === field("project").value);
         const environments = project?.environments.filter(env =>
             !env.protected || ["admin", "owner"].includes(overview.workspace.role)) ?? [];
-        const pinned = overview?.selected === returnWorkspace && project?.id === requestedProject && !!project;
+        const pinned = !!project && project.id === requestedProject;
         const environment = field("environment");
         options(environment, environments, environment.value || (pinned ? requestedEnvironment : ""));
         field("project").disabled = pinned;
@@ -126,14 +127,17 @@ function install(root) {
             continueButton.hidden = source === "github";
             root.querySelector("[data-openstead-branch]").hidden = source !== "github";
         }
-        draft.disabled = loading || detecting || rootRequired || (!newProject && !environments.length)
+        draft.disabled = loading || detecting || rootRequired || !!capacity.existingDatabase || (!newProject && !environments.length)
             || (source === "github" && !github.source);
         const sourceAvailable = !hasSource || source === "image" || buildsAvailable;
-        deploy.disabled = draft.disabled || !workerOnline || !sourceAvailable;
-        deploy.hidden = !workerOnline || !sourceAvailable;
+        deploy.disabled = draft.disabled || !workerOnline || !sourceAvailable || !capacity.canDeploy;
+        deploy.hidden = !workerOnline || !sourceAvailable || !capacity.canDeploy || !!capacity.existingDatabase;
         if (workerOnline) {
             const sourceStatus = sourceAvailable ? "" : "Repository and ZIP builds are unavailable. Choose Docker Image to deploy now.";
-            status.textContent = [sourceStatus, githubStatus].filter(Boolean).join(" ");
+            const capacityStatus = capacity.existingDatabase
+                ? "This workspace already has a free MySQL database. Open it to review or deploy it."
+                : capacity.detail;
+            status.textContent = [capacityStatus, sourceStatus, githubStatus].filter(Boolean).join(" ");
         }
     }
 
@@ -247,20 +251,25 @@ function install(root) {
         try {
             const query = new URLSearchParams({ mode: "overview", strict: "1" });
             if (workspace) query.set("workspace", workspace);
+            if (recordId.test(requestedProject)) query.set("project", requestedProject);
+            if (recordId.test(requestedEnvironment)) query.set("environment", requestedEnvironment);
+            if (databases.has(kind)) query.set("newResource", kind);
             overview = await request("/api/v1/console?" + query);
+            requestedProject = overview.placement?.projectId ?? requestedProject;
+            capacity = overview.deploymentCapacity ?? { canDeploy: true };
             const writable = overview.workspaces.filter(({ role }) => role !== "viewer");
             if (!writable.length) {
                 status.textContent = "An Openstead workspace with deployment access is required.";
                 return;
             }
             if (!writable.some(({ id }) => id === overview.selected)) {
-                if (!workspace) return overviewFor(writable[0].id);
+                if (!workspace && !requestedProject && !requestedEnvironment) return overviewFor(writable[0].id);
                 status.textContent = "You do not have permission to add resources to this workspace.";
                 return;
             }
             if (overview.accessError) throw new Error(overview.accessError);
             projectLink(overview.selected, requestedProject);
-            if (requestedProject && overview.selected === returnWorkspace && !overview.projects.some(({ id }) => id === requestedProject)) {
+            if (requestedProject && !overview.projects.some(({ id }) => id === requestedProject)) {
                 status.textContent = "This project is unavailable in the selected workspace.";
                 return;
             }
@@ -273,11 +282,8 @@ function install(root) {
             options(field("project"), [...overview.projects, { id: "new", name: "Create a project" }], requestedProject);
             field("environment").replaceChildren();
             for (const link of document.querySelectorAll("[data-openstead-resource-link]")) {
-                const url = new URL(link.href);
-                url.searchParams.set("workspace", overview.selected);
-                if (project) url.searchParams.set("project", project.id);
-                if (project && requestedEnvironment) url.searchParams.set("environment", requestedEnvironment);
-                link.href = url.href;
+                link.href = newResourceURL({ workspace: overview.selected, project: project?.id,
+                    environment: project ? requestedEnvironment : undefined });
             }
             options(field("workspace"), writable, overview.selected);
             options(field("region"), overview.catalog.regions.map(region => region.id === "auto"
@@ -295,8 +301,18 @@ function install(root) {
             if (githubResult === "connected") githubStatus = "GitHub connected.";
             if (githubResult === "cancelled") githubStatus = "GitHub connection cancelled.";
             status.textContent = [status.textContent, githubStatus].filter(Boolean).join(" ");
+            const existing = root.querySelector("[data-openstead-existing-database]");
+            existing.hidden = !capacity.existingDatabase;
+            if (capacity.existingDatabase) {
+                existing.href = servicePageURL(capacity.existingDatabase.id);
+                existing.textContent = "Open " + capacity.existingDatabase.name;
+            }
+            if (location.pathname === "/onboarding") {
+                history.replaceState(history.state, "", newResourceURL({ resource: kind, source: sourceType,
+                    workspace: overview.selected, project: requestedProject, environment: requestedEnvironment }));
+            }
             preferences();
-            create.hidden = false;
+            create.hidden = !!capacity.existingDatabase;
             root.querySelector("[data-openstead-workspace]").hidden = writable.length === 1 || !!requestedProject;
             if (github) void github.load(overview.selected, overview.workspace.role);
         } catch (failure) {
@@ -457,14 +473,15 @@ function install(root) {
                     Object.assign(configuration, { sourceType: "repository", ...source });
                 }
             }
-            const { service, deploymentId } = await save("services", {
+            const { service, deploymentId, deploymentBlocked } = await save("services", {
                 ...placement, name, kind, configuration, variables, sourceArchiveToken, deploy: deployNow,
+                ...(databases.has(kind) && { saveOnCapacityLimit: true }),
             });
             variableRows?.replaceChildren();
             requestKeys.clear();
-            location.assign("/onboarding?" + new URLSearchParams({
-                step: "openstead-service", workspace: overview.selected, service: service.id,
-                ...(deployNow && { tab: "deployments" }),
+            location.assign(servicePageURL(service.id, {
+                ...(deploymentId && { tab: "deployments" }),
+                ...(deploymentBlocked && { capacity: "full" }),
                 ...(deploymentId && { deployment: deploymentId }),
             }));
         });

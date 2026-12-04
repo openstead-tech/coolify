@@ -1,14 +1,10 @@
-import { notify } from "./openstead-ui.js";
+import { newResourceURL, notify, servicePageURL } from "./openstead-ui.js";
 import { post, recordId, request } from "./openstead-api.js";
 
 const cardClass = "group flex min-h-24 min-w-0 flex-col justify-between gap-3 rounded-xl border border-neutral-200 bg-white p-4 shadow-sm transition-colors hover:border-accent focus-visible:outline-2 focus-visible:outline-accent dark:border-white/10 dark:bg-panel dark:hover:border-accent";
 const attentionStates = new Set(["failed", "suspended", "needs_attention", "unavailable", "unhealthy", "degraded"]);
 const serviceStatus = service => service.displayStatus || service.status || "draft";
 const serviceCount = count => count + (count === 1 ? " service" : " services");
-
-function serviceURL(workspace, service) {
-    return "/onboarding?" + new URLSearchParams({ step: "openstead-service", workspace, service });
-}
 
 function element(tag, text, className) {
     const node = document.createElement(tag);
@@ -24,7 +20,7 @@ function link(label, href, className = "button") {
 }
 
 function deploymentLink(params) {
-    return "/onboarding?" + new URLSearchParams({ step: "openstead-deploy", ...params });
+    return newResourceURL(params);
 }
 
 function httpLink(value) {
@@ -105,7 +101,7 @@ function install(root) {
             const rows = element("ul", "", "divide-y divide-neutral-200 rounded-xl border border-neutral-200 bg-white dark:divide-white/10 dark:border-white/10 dark:bg-panel");
             for (const service of matchingUnassigned) {
                 const item = element("li");
-                const row = link("", serviceURL(overview.selected, service.id), "flex min-w-0 items-center justify-between gap-3 rounded-lg px-4 py-2.5 text-sm hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-accent dark:hover:bg-white/5");
+                const row = link("", servicePageURL(service.id), "flex min-w-0 items-center justify-between gap-3 rounded-lg px-4 py-2.5 text-sm hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-accent dark:hover:bg-white/5");
                 const kind = overview.catalog.serviceTypes.find(({ id }) => id === service.kind)?.name ?? service.kind;
                 const meta = element("span", kind, "text-right text-xs text-neutral-500 dark:text-fg-dim");
                 const url = httpLink(service.url);

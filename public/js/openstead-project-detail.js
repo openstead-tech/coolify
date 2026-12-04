@@ -1,5 +1,5 @@
 import { mutate, post, recordId, request } from './openstead-api.js';
-import { notify, safeURL, urlFor } from './openstead-ui.js';
+import { newResourceURL, notify, safeURL, servicePageURL, urlFor } from './openstead-ui.js';
 
 const resourceLogos = { postgres: 'postgres', redis: 'redis', mysql: 'mysql' };
 const environmentOrder = new Map([['production', 0], ['staging', 1], ['development', 2]]);
@@ -46,9 +46,7 @@ export function initializeProjectPage(page, scope) {
         projectsHref = urlFor('/projects', { workspace });
         const projectParams = { workspace, project: project.id };
         const projectURL = extra => urlFor('/projects', { ...projectParams, ...extra });
-        const newResource = environment => urlFor('/onboarding', {
-            step: 'openstead-deploy', ...projectParams, environment,
-        });
+        const newResource = environment => newResourceURL({ ...projectParams, environment });
         const services = data.services.filter(service => service.projectId === project.id);
         const byEnvironment = new Map(project.environments.map(environment => [environment.id, []]));
         const unassigned = [];
@@ -84,13 +82,12 @@ export function initializeProjectPage(page, scope) {
         page.resources = (environment ? byEnvironment.get(environment.id) ?? unassigned : []).map(service => {
             const status = service.displayStatus || service.status || 'draft';
             const statusLabel = status.replaceAll('_', ' ');
-            const serviceParams = { step: 'openstead-service', workspace, service: service.id };
             return {
                 id: service.id,
                 name: service.name,
-                href: urlFor('/onboarding', serviceParams),
+                href: servicePageURL(service.id),
                 domainsHref: ['web', 'static'].includes(service.kind)
-                    ? urlFor('/onboarding', { ...serviceParams, tab: 'domains' }) : '',
+                    ? servicePageURL(service.id, { tab: 'domains' }) : '',
                 logo: resourceLogos[service.kind] ? '/svgs/resources/' + resourceLogos[service.kind] + '.svg' : '',
                 type: typeLabels.get(service.kind) ?? service.kind,
                 status: statusLabel,

@@ -1,6 +1,6 @@
 import { diagnosisEvidence, repairReview } from "./openstead-repair.js";
 import { mutate, post, recordId, request } from "./openstead-api.js";
-import { notify, button, createElement, field, form, link, safeURL, table, urlFor, values } from "./openstead-ui.js";
+import { notify, button, createElement, field, form, link, safeURL, servicePageURL, table, urlFor, values } from "./openstead-ui.js";
 import { watchDeployment } from "./openstead-deployment-progress.js";
 import { logConsole } from "./openstead-log-console.js";
 
@@ -48,14 +48,12 @@ function install(root) {
         if (document.activeElement === document.body) panel.querySelector("[data-domain-refresh]")?.focus();
     });
     const query = new URLSearchParams(location.search);
-    const workspaceId = query.get("workspace");
-    const serviceId = query.get("service");
+    let workspaceId = query.get("workspace");
+    const serviceId = location.pathname.match(/^\/services\/([^/]+)$/)?.[1] || query.get("service");
     const releaseId = recordId.test(query.get("deployment")) ? query.get("deployment") : null;
-    const workspacePath = `/api/v1/workspaces/${workspaceId}`;
-    const path = workspacePath + `/services/${serviceId}`;
-    const href = (tab, params = {}) => urlFor("/onboarding", {
-        step: "openstead-service", workspace: workspaceId, service: serviceId, tab, ...params,
-    });
+    let workspacePath;
+    let path;
+    const href = (tab, params = {}) => servicePageURL(serviceId, { tab, ...params });
     let service;
     let role;
     let writable = false;
@@ -979,7 +977,7 @@ function install(root) {
     }
 
     async function load() {
-        if (!recordId.test(workspaceId) || !recordId.test(serviceId)) {
+        if (!recordId.test(serviceId) || (workspaceId && !recordId.test(workspaceId))) {
             placeholder.hidden = true;
             status.textContent = "Choose a service from Projects.";
             return;
@@ -987,13 +985,26 @@ function install(root) {
         status.textContent = "";
         placeholder.hidden = false;
         try {
+            const overviewURL = urlFor("/api/v1/console", { mode: "overview", strict: "1",
+                ...(workspaceId ? { workspace: workspaceId } : { service: serviceId }) });
+            const scope = workspaceId ? null : await request(overviewURL);
+            workspaceId = scope?.selected || workspaceId;
+            if (!recordId.test(workspaceId)) throw new Error("Service unavailable.");
+            workspacePath = `/api/v1/workspaces/${workspaceId}`;
+            path = workspacePath + `/services/${serviceId}`;
             const [overview, details, catalog] = await Promise.all([
-                request(urlFor("/api/v1/console", { mode: "overview", strict: "1", workspace: workspaceId })),
+                scope || request(overviewURL),
                 read(""), request("/api/v1/catalog"),
             ]);
             ({ capabilities, regions } = catalog);
             service = details.service;
             if (overview.accessError || overview.selected !== workspaceId) throw new Error(overview.accessError || "Service unavailable.");
+            if (location.pathname === "/onboarding") {
+                query.delete("workspace");
+                query.delete("service");
+                query.delete("step");
+                history.replaceState(history.state, "", servicePageURL(serviceId, Object.fromEntries(query)));
+            }
             role = overview.workspace.role;
             const project = overview.projects.find(item => item.id === service.projectId);
             const env = project?.environments.find(item => item.id === service.environmentId);
@@ -1053,6 +1064,9 @@ function install(root) {
             renderNavigation(tabs, active);
             select("layout").hidden = false;
             status.textContent = "";
+            if (query.get("capacity") === "full" && !service.deploymentId) {
+                status.textContent = "Database saved as a draft. This location needs more capacity before it can deploy.";
+            }
             const [label, render] = tabs.get(active);
             const panelTitle = select("panel-title");
             panelTitle.textContent = label;

@@ -19,7 +19,7 @@
     @if (\App\Support\OpensteadSession::enabled())
         <script type="module" src="{{ asset('js/openstead-auth.js') }}"></script>
     @endif
-    @if (isSubscribed() || !isCloud())
+    @if (! AppSupportOpensteadSession::enabled() && (isSubscribed() || !isCloud()))
         <livewire:layout-popups />
     @endif
     <!-- Global search component - included once to prevent keyboard shortcut duplication -->

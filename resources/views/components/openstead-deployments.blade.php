@@ -31,8 +31,12 @@
     $requestedEnvironment = request()->query('environment');
     $environmentQuery = is_string($requestedEnvironment) && \Illuminate\Support\Str::isUuid($requestedEnvironment)
         ? ['environment' => $requestedEnvironment] : [];
-    $contextQuery = $workspaceQuery + $projectQuery + $environmentQuery;
-    $deployments = route('onboarding', ['step' => 'openstead-deploy'] + $contextQuery);
+    $contextQuery = $environmentQuery ?: ($projectQuery ?: $workspaceQuery);
+    $creationUrl = static function (?string $kind = null, ?string $source = null) use ($contextQuery): string {
+        $query = ($source ? ['source' => $source] : []) + $contextQuery;
+        return '/new'.($kind ? '/'.$kind : '').($query ? '?'.http_build_query($query) : '');
+    };
+    $deployments = $creationUrl();
     $resourceIcons = [
         'static' => 'static',
         'private' => 'private',
@@ -52,7 +56,7 @@
 
 <div class="application-settings-form w-full">
     <nav aria-label="Deployment navigation" class="mb-4 flex flex-wrap items-center gap-2 text-sm">
-        <a class="button" href="{{ route('project.index', $contextQuery) }}" data-openstead-project-link>{{ $projectQuery ? 'Back to project' : 'Back to projects' }}</a>
+        <a class="button" href="{{ route('project.index', $workspaceQuery + $projectQuery + ($projectQuery ? $environmentQuery : [])) }}" data-openstead-project-link>{{ $projectQuery ? 'Back to project' : 'Back to projects' }}</a>
         @if ($kind)
             <a class="button" href="{{ $deployments }}" data-openstead-resource-link>Choose a resource</a>
         @endif
@@ -93,7 +97,7 @@
                             @foreach ($items as $index => [$id, $name, $description, $source, $icon])
                                 <a x-show="@js($searchItems[$index]).includes(search.trim().toLowerCase())"
                                     class="flex items-start gap-3 rounded-lg border border-neutral-200 p-3 hover:border-coollabs dark:border-white/10"
-                                    href="{{ route('onboarding', ['step' => 'openstead-deploy', 'resource' => $id] + ($source ? ['source' => $source] : []) + $contextQuery) }}">
+                                    href="{{ $creationUrl($id, $source) }}">
                                     <x-openstead-icon :name="$icon" class="mt-0.5 size-4 shrink-0" />
                                     <span>
                                         <span class="block text-sm font-semibold">{{ $name }}</span>
@@ -118,6 +122,7 @@
             </div>
             <div class="application-settings-section-body">
                 <p data-openstead-managed-status role="status" class="text-sm"></p>
+                <a data-openstead-existing-database class="button mt-3" hidden></a>
                 <button data-openstead-managed-retry type="button" class="button mt-3" hidden>Retry loading</button>
                 <form data-openstead-managed-login class="mt-4 space-y-3" hidden>
                     <label class="block">Openstead email<input class="input w-full" name="email" type="email" autocomplete="username" required></label>

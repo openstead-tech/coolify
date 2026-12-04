@@ -15,6 +15,22 @@ export function urlFor(path, params) {
     return path + "?" + new URLSearchParams(params);
 }
 
+export function newResourceURL({ workspace, project, environment, resource, source } = {}) {
+    const path = resource ? "/new/" + encodeURIComponent(resource) : "/new";
+    const options = new URLSearchParams();
+    if (environment && environment !== "unassigned") options.set("environment", environment);
+    else if (project) options.set("project", project);
+    else if (workspace) options.set("workspace", workspace);
+    if (source) options.set("source", source);
+    return options.size ? path + "?" + options : path;
+}
+
+export function servicePageURL(service, params = {}) {
+    const path = "/services/" + encodeURIComponent(service);
+    const query = new URLSearchParams(Object.entries(params).filter(([, value]) => value));
+    return query.size ? path + "?" + query : path;
+}
+
 export function link(text, href) {
     const node = createElement("a", text, "button");
     node.href = href;
