@@ -35,6 +35,14 @@ function install(root) {
     let lastSuggestedName = "";
     const requestKeys = new Map();
     let uploadedArchive;
+    const detectionPanel = root.querySelector("[data-build-detection]");
+    const detectionStatus = root.querySelector("[data-build-detection-status]");
+    const detectionWarnings = root.querySelector("[data-build-warnings]");
+    const rootPicker = root.querySelector("[data-build-root]");
+    let detectionRequest = 0;
+    let detecting = false;
+    let detected;
+    let rootRequired = false;
     const githubRoot = root.querySelector("[data-github-picker]");
     const returning = new URLSearchParams(location.search);
     const placementKey = workspace => `openstead:github-placement:${workspace}:${kind}`;
@@ -83,9 +91,13 @@ function install(root) {
         if (overview?.selected) projectLink(overview.selected, project?.id, environment.value);
         const source = field("sourceType")?.value;
         if (hasSource) {
+            const method = field("buildMethod").value || detected?.buildMethod;
+            root.querySelectorAll("[data-docker-setting]").forEach(label => {
+                label.hidden = label.querySelector("input").disabled = source === "image" || method !== "dockerfile";
+            });
             githubRoot.hidden = source !== "github";
             root.querySelectorAll("[data-git-setting]").forEach(label => {
-                label.hidden = label.querySelector("input").disabled = source === "image";
+                label.hidden = label.querySelector("input,select").disabled = source === "image";
             });
             if (kind === "cron") field("startCommand").required = source !== "image";
             root.querySelectorAll("[data-repository]").forEach(node => { node.hidden = source !== "repository"; });
@@ -114,7 +126,8 @@ function install(root) {
             continueButton.hidden = source === "github";
             root.querySelector("[data-openstead-branch]").hidden = source !== "github";
         }
-        draft.disabled = loading || (!newProject && !environments.length) || (source === "github" && !github.source);
+        draft.disabled = loading || detecting || rootRequired || (!newProject && !environments.length)
+            || (source === "github" && !github.source);
         const sourceAvailable = !hasSource || source === "image" || buildsAvailable;
         deploy.disabled = draft.disabled || !workerOnline || !sourceAvailable;
         deploy.hidden = !workerOnline || !sourceAvailable;
@@ -125,6 +138,7 @@ function install(root) {
     }
 
     function showSource() {
+        clearDetection();
         configuring = !hasSource;
         sourceStep.hidden = !hasSource;
         configurationStep.hidden = hasSource;
@@ -149,6 +163,78 @@ function install(root) {
         heading.textContent = kind === "web" ? "Configure application" : firstHeading;
         heading.focus();
         preferences();
+        void detectSource();
+    }
+
+    function clearDetection() {
+        detectionRequest += 1;
+        if (detected && field("rootDirectory")?.value === detected.rootDirectory) field("rootDirectory").value = "";
+        detected = undefined;
+        detecting = rootRequired = false;
+        if (!detectionPanel) return;
+        detectionPanel.hidden = true;
+        detectionWarnings.replaceChildren();
+        rootPicker.closest("label").hidden = true;
+    }
+
+    async function detectSource(selectedRoot) {
+        const method = field("sourceType")?.value;
+        if (!configuring || !overview || !["github", "repository"].includes(method)) return;
+        const repository = method === "github" ? github.selection?.url : field("repository").value.trim();
+        if (!repository) return;
+        const branch = method === "github" ? github.source?.branch || github.selection.defaultBranch : field("branch").value.trim();
+        const revision = ++detectionRequest;
+        detected = undefined;
+        detecting = true;
+        detectionPanel.hidden = false;
+        detectionStatus.textContent = "Detecting the application and build settings…";
+        detectionWarnings.replaceChildren();
+        detectionWarnings.hidden = true;
+        if (selectedRoot === undefined) {
+            rootRequired = false;
+            rootPicker.closest("label").hidden = true;
+        }
+        preferences();
+        try {
+            const result = await post(`/api/v1/workspaces/${overview.selected}/github/detect`, {
+                repository, branch, ...(method === "github" && { connectionId: github.connectionId }),
+                ...(selectedRoot !== undefined && { rootDirectory: selectedRoot }),
+            });
+            if (revision !== detectionRequest) return;
+            if (result.requiresSelection) {
+                rootRequired = true;
+                rootPicker.replaceChildren(new Option("Choose an application directory", ""),
+                    ...result.applications.map(({ rootDirectory }) =>
+                        new Option(rootDirectory || "Repository root", rootDirectory || ".")));
+                rootPicker.closest("label").hidden = false;
+                detectionStatus.textContent = "Multiple applications found. Choose a directory to detect its settings.";
+                return;
+            }
+            [detected] = result.applications;
+            field("rootDirectory").value = detected.rootDirectory;
+            detectionStatus.textContent = `${detected.framework} · ${detected.buildMethod === "dockerfile" ? "Dockerfile" : "Railpack"}`;
+            const warnings = [...detected.warnings];
+            if (detected.suggestedKind === "static" && kind === "web") {
+                warnings.push("This project looks like a static site. Choose Static Site if it does not need a server.");
+            }
+            if (result.truncated) warnings.push("GitHub returned an incomplete file list. Confirm the application directory.");
+            for (const warning of warnings) {
+                const row = document.createElement("li");
+                row.textContent = warning;
+                detectionWarnings.append(row);
+            }
+            detectionWarnings.hidden = !warnings.length;
+            rootRequired = false;
+        } catch (error) {
+            if (revision !== detectionRequest) return;
+            detectionStatus.textContent = `Build detection unavailable. Review the advanced settings. ${error.message}`;
+            rootRequired = false;
+        } finally {
+            if (revision === detectionRequest) {
+                detecting = false;
+                preferences();
+            }
+        }
     }
 
     async function overviewFor(workspace = "") {
@@ -277,6 +363,25 @@ function install(root) {
         void run(() => overviewFor(field("workspace").value));
     });
     field("name").addEventListener("input", preferences);
+    if (hasSource) {
+        rootPicker.addEventListener("change", () => {
+            if (rootPicker.value) {
+                void detectSource(rootPicker.value === "." ? "" : rootPicker.value);
+            } else {
+                detectionRequest += 1;
+                detecting = false;
+                detected = undefined;
+                rootRequired = true;
+                field("rootDirectory").value = "";
+                detectionStatus.textContent = "Choose an application directory.";
+                detectionWarnings.hidden = true;
+                preferences();
+            }
+        });
+        root.querySelector("[data-github-branch]").addEventListener("change", () => void detectSource());
+        field("rootDirectory").addEventListener("change", () => void detectSource(field("rootDirectory").value.trim()));
+        field("buildMethod").addEventListener("change", preferences);
+    }
     for (const name of ["project", "environment", "sourceType"]) field(name)?.addEventListener("change", preferences);
     create.addEventListener("submit", event => {
         event.preventDefault();
@@ -315,6 +420,17 @@ function install(root) {
                 if (form[key]?.trim()) configuration[key] = form[key].trim();
             }
             if (form.publishDirectory?.trim()) configuration.publishDirectory = form.publishDirectory.trim();
+            if (hasSource && form.sourceType !== "image") {
+                configuration.buildMethod = form.buildMethod || detected?.buildMethod || "railpack";
+                if (!configuration.port && detected?.port && ["web", "private"].includes(kind)) configuration.port = detected.port;
+                if (!configuration.publishDirectory && kind === "static" && detected?.suggestedKind === "static") {
+                    configuration.publishDirectory = detected.publishDirectory;
+                }
+                if (configuration.buildMethod === "dockerfile") {
+                    configuration.dockerfilePath = form.dockerfilePath?.trim() || detected?.dockerfilePath || "Dockerfile";
+                    configuration.dockerContext = form.dockerContext?.trim() || detected?.dockerContext || ".";
+                }
+            }
             let sourceArchiveToken;
             if (hasSource) {
                 if (form.sourceType === "archive") {

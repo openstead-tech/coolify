@@ -195,6 +195,7 @@ export function githubPicker(root, { request, post, kind, onChange, onSelect, be
             const selected = selectedRepository();
             return selected && branch.value ? { repository: selected.url, branch: branch.value } : null;
         },
+        get connectionId() { return account.value; },
         async load(selectedWorkspace, role) {
             if (workspace === selectedWorkspace) return;
             workspace = selectedWorkspace;

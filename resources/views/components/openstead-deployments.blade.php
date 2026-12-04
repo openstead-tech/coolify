@@ -176,6 +176,13 @@
                             <button type="button" class="button" data-openstead-change-source>Change source</button>
                         </div>
                         @if ($hasSource)
+                            <div data-build-detection class="space-y-2" hidden>
+                                <p class="text-sm" data-build-detection-status role="status"></p>
+                                <label class="block" data-build-roots hidden>Application directory
+                                    <select class="input w-full" data-build-root></select>
+                                </label>
+                                <ul class="list-disc space-y-1 pl-5 text-sm text-neutral-500 dark:text-fg-dim" data-build-warnings hidden></ul>
+                            </div>
                             <div data-openstead-branch hidden class="space-y-2">
                                 <label class="block">Branch<select class="input w-full" data-github-branch></select></label>
                                 <button type="button" class="button" data-github-more-branches hidden>More branches</button>
@@ -220,6 +227,11 @@
                             <label class="block">Region<select class="input w-full" name="region" required></select></label>
                             @if ($hasSource)
                                 <label class="block" data-git-setting>Root directory<input class="input w-full" name="rootDirectory" placeholder="Repository root"></label>
+                                <label class="block" data-git-setting>Builder<select class="input w-full" name="buildMethod">
+                                    <option value="">Automatic</option><option value="railpack">Railpack</option><option value="dockerfile">Dockerfile</option>
+                                </select></label>
+                                <label class="block" data-docker-setting hidden>Dockerfile path<input class="input w-full" name="dockerfilePath" placeholder="Dockerfile"></label>
+                                <label class="block" data-docker-setting hidden>Docker build context<input class="input w-full" name="dockerContext" placeholder="."></label>
                                 <label class="block" data-git-setting>Build command<input class="input w-full" name="buildCommand" placeholder="Use the detected build command"></label>
                                 @if (in_array($kind, ['web', 'private', 'worker'], true))
                                     <label class="block" data-git-setting>Start command<input class="input w-full" name="startCommand" placeholder="Use the detected start command"></label>
