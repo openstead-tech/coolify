@@ -1,5 +1,5 @@
 import { mutate, post, recordId, request } from './openstead-api.js';
-import { newResourceURL, notify, safeURL, servicePageURL, urlFor } from './openstead-ui.js';
+import { newResourceURL, notify, safeURL, servicePageURL, urlFor } from './openstead-ui.js?v=routes-1';
 
 const resourceLogos = { postgres: 'postgres', redis: 'redis', mysql: 'mysql' };
 const environmentOrder = new Map([['production', 0], ['staging', 1], ['development', 2]]);

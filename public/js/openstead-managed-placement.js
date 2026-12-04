@@ -1,4 +1,4 @@
-import { newResourceURL, notify, servicePageURL } from "./openstead-ui.js";
+import { newResourceURL, notify, servicePageURL } from "./openstead-ui.js?v=routes-1";
 import { githubPicker } from "./openstead-github-picker.js";
 
 import { post, recordId, request } from "./openstead-api.js";

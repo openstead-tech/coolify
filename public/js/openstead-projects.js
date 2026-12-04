@@ -1,4 +1,4 @@
-import { newResourceURL, notify, servicePageURL } from "./openstead-ui.js";
+import { newResourceURL, notify, servicePageURL } from "./openstead-ui.js?v=routes-1";
 import { post, recordId, request } from "./openstead-api.js";
 
 const cardClass = "group flex min-h-24 min-w-0 flex-col justify-between gap-3 rounded-xl border border-neutral-200 bg-white p-4 shadow-sm transition-colors hover:border-accent focus-visible:outline-2 focus-visible:outline-accent dark:border-white/10 dark:bg-panel dark:hover:border-accent";

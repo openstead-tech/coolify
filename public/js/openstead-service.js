@@ -1,6 +1,6 @@
 import { diagnosisEvidence, repairReview } from "./openstead-repair.js";
 import { mutate, post, recordId, request } from "./openstead-api.js";
-import { notify, button, createElement, field, form, link, safeURL, servicePageURL, table, urlFor, values } from "./openstead-ui.js";
+import { notify, button, createElement, field, form, link, safeURL, servicePageURL, table, urlFor, values } from "./openstead-ui.js?v=routes-1";
 import { watchDeployment } from "./openstead-deployment-progress.js";
 import { logConsole } from "./openstead-log-console.js";
 
