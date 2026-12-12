@@ -1,4 +1,5 @@
 import { mountAgentSetup } from "./openstead-agent-setup.js?v=1";
+import { mountPromptKeyboard, mountTranscript } from "./openstead-agent-chat.js?v=1";
 import { recordId, request } from "./openstead-api.js";
 import { createElement, link, urlFor } from "./openstead-ui.js";
 import { diagnosisEvidence, repairReview } from "./openstead-repair.js";
@@ -20,15 +21,18 @@ function mount() {
     const contextName = root.querySelector("[data-agent-context-name]");
     const provider = root.querySelector("[data-agent-provider]");
     const status = root.querySelector("[data-agent-status]");
-    const thread = root.querySelector("[data-agent-result]");
+    const transcript = mountTranscript(root);
+    const stop = root.querySelector("[data-agent-stop]");
     const [workspace, service, deployment] = picker.querySelectorAll("select");
     let current = null;
     let latestFailure = "";
     let sequence = 0;
-    let asking = false;
+    let pendingRequest;
 
     function updateComposer() {
-        send.disabled = asking || !current?.modelAvailable || !input.value.trim();
+        send.disabled = Boolean(pendingRequest) || !current?.modelAvailable || !input.value.trim();
+        send.hidden = Boolean(pendingRequest);
+        stop.hidden = !pendingRequest;
         provider.dataset.available = current?.modelAvailable ? "true" : "false";
     }
 
@@ -53,11 +57,14 @@ function mount() {
         return load();
     }
 
-    function message(text, author = "agent", body = thread) {
+    // ChatCN Message: a user bubble and a flat assistant turn with a separate action row.
+    function message(text, author = "agent") {
         const node = createElement("article", text,
             "openstead-agent-message" + (author === "user" ? " openstead-agent-message--user" : ""));
         node.setAttribute("aria-label", author === "user" ? "You" : "Openstead Agent");
-        body.append(node);
+        node.dataset.slot = "message";
+        node.dataset.role = author === "user" ? "user" : "assistant";
+        transcript.append(node);
         return node;
     }
 
@@ -73,10 +80,11 @@ function mount() {
     async function load() {
         const version = ++sequence;
         const [workspaceId, serviceId, deploymentId] = routeContext();
-        thread.replaceChildren();
+        pendingRequest?.abort();
+        pendingRequest = undefined;
+        transcript.reset();
         current = null;
         latestFailure = "";
-        asking = false;
         updateComposer();
         status.textContent = "Loading deployment context…";
         try {
@@ -125,7 +133,7 @@ function mount() {
         } catch (error) {
             if (version !== sequence) return;
             status.textContent = error.message;
-            if (error.status === 401) thread.append(link("Sign in", urlFor("/login", { next: location.pathname + location.search })));
+            if (error.status === 401) transcript.append(link("Sign in", urlFor("/login", { next: location.pathname + location.search })));
         }
     }
 
@@ -161,40 +169,81 @@ function mount() {
         }
     }
 
+    function stopWaiting() {
+        if (!pendingRequest) return false;
+        pendingRequest.abort();
+        input.focus();
+        return true;
+    }
+
+    function retryButton(question) {
+        const retry = createElement("button", "Restore question", "openstead-agent-action");
+        retry.type = "button";
+        retry.addEventListener("click", () => {
+            if (!input.value.trim() || input.value === question) input.value = question;
+            else {
+                status.textContent = "Clear the current draft to restore the previous question.";
+                input.focus();
+                return;
+            }
+            input.focus();
+            updateComposer();
+        });
+        return retry;
+    }
+
     composer.addEventListener("submit", async event => {
         event.preventDefault();
         const question = input.value.trim();
-        if (!question || !current?.modelAvailable || asking) return;
+        if (!question || !current?.modelAvailable || pendingRequest) return;
         const version = sequence;
-        asking = true;
+        const controller = new AbortController();
+        pendingRequest = controller;
+        const { endpoint } = current;
         input.value = "";
         updateComposer();
         message(question, "user");
-        const answer = message("Thinking…");
+        const answer = message(null);
+        // ChatCN Thinking indicator, label variant with delayed presence.
+        const thinking = createElement("span", "Thinking…", "openstead-agent-thinking");
+        thinking.setAttribute("role", "status");
+        thinking.hidden = true;
+        answer.append(thinking);
+        const showThinking = setTimeout(() => { thinking.hidden = false; }, 300);
         try {
-            const { csrfToken } = await request("/api/bootstrap");
-            if (version !== sequence) return;
-            const { explanation } = await request(current.endpoint, {
-                method: "POST", timeout: 50000,
+            const { csrfToken } = await request("/api/bootstrap", { signal: controller.signal });
+            const { explanation } = await request(endpoint, {
+                method: "POST", timeout: 50000, signal: controller.signal,
                 headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
                 body: JSON.stringify({ consent: true, question }),
             });
-            answer.textContent = explanation;
+            if (version !== sequence || !root.isConnected) return;
+            const copy = createElement("button", "Copy response", "openstead-agent-action");
+            copy.type = "button";
+            copy.addEventListener("click", async () => {
+                try {
+                    await navigator.clipboard.writeText(explanation);
+                    status.textContent = "Response copied.";
+                } catch {
+                    status.textContent = "Could not copy the response. Select the text to copy it.";
+                }
+            });
+            answer.replaceChildren(createElement("p", explanation, "openstead-agent-answer"), copy);
         } catch (error) {
-            answer.textContent = error.message;
+            if (version !== sequence || !root.isConnected) return;
+            answer.replaceChildren(createElement("p", controller.signal.aborted ? "Stopped waiting for the reply." : error.message),
+                retryButton(question));
         } finally {
-            if (version === sequence) {
-                asking = false;
+            clearTimeout(showThinking);
+            if (pendingRequest === controller) {
+                pendingRequest = undefined;
                 updateComposer();
             }
         }
     });
     input.addEventListener("input", updateComposer);
-    input.addEventListener("keydown", event => {
-        if (event.key !== "Enter" || event.shiftKey || event.isComposing) return;
-        event.preventDefault();
-        if (!send.disabled) composer.requestSubmit();
-    });
+    stop.addEventListener("click", stopWaiting);
+    mountPromptKeyboard(input, () => { if (!send.disabled) composer.requestSubmit(); }, stopWaiting);
     mountAgentSetup(root, workspace, load);
 
     root.querySelectorAll("[data-agent-action]").forEach(button => {
@@ -216,7 +265,11 @@ function mount() {
     });
     const navigate = () => { if (root.isConnected) void load(); };
     window.addEventListener("popstate", navigate);
-    document.addEventListener("livewire:navigating", () => window.removeEventListener("popstate", navigate), { once: true });
+    document.addEventListener("livewire:navigating", () => {
+        pendingRequest?.abort();
+        transcript.disconnect();
+        window.removeEventListener("popstate", navigate);
+    }, { once: true });
     void load();
 }
 

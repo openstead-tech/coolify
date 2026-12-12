@@ -1,5 +1,5 @@
 @assets
-    <script type="module" src="{{ asset('js/openstead-agent.js').'?v='.substr(sha1_file(public_path('js/openstead-agent.js')), 0, 12) }}"></script>
+    <script type="module" src="{{ asset('js/openstead-agent.js').'?v='.substr(sha1_file(public_path('js/openstead-agent.js')).sha1_file(public_path('js/openstead-agent-chat.js')), 0, 12) }}"></script>
 @endassets
 
 <section data-openstead-agent wire:ignore class="openstead-agent" aria-labelledby="openstead-agent-title">
@@ -16,22 +16,22 @@
             <button type="button" class="openstead-agent-connect" data-agent-open-mcp>
                 Connect your agent <span>Claude Code · Cursor · Codex</span>
             </button>
-            <div class="openstead-agent-suggestions" aria-label="Suggested actions">
-                <button type="button" class="openstead-agent-suggestion-primary" data-agent-action="context">
-                    Choose an app to investigate
-                    <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" aria-hidden="true">
-                        <path d="M3 8h10M9 4l4 4-4 4" stroke-linecap="round" stroke-linejoin="round"/>
-                    </svg>
-                </button>
-                <button type="button" data-agent-action="diagnosis">Why did my last deploy fail?</button>
-                <button type="button" data-agent-action="repair">Review a suggested fix</button>
-                <button type="button" data-agent-action="logs">Open deployment logs</button>
-            </div>
         </header>
 
-        <div data-agent-result class="openstead-agent-thread" aria-live="polite"></div>
+        {{-- ChatCN Conversation and Scroll to bottom adapted for Blade.
+             https://chatcn.dev/docs/license --}}
+        <div class="openstead-agent-transcript" data-agent-transcript hidden>
+            <div class="openstead-agent-scroll" data-agent-scroll tabindex="0" aria-label="Deployment conversation">
+                <div data-agent-result class="openstead-agent-thread" role="log" aria-label="Messages"></div>
+            </div>
+            <button type="button" class="openstead-agent-latest" data-agent-latest hidden>
+                <x-reicon name="chevron-down" class="size-4" />
+                Latest message
+            </button>
+        </div>
 
         <div class="openstead-agent-dock">
+            {{-- Adapted from ChatCN Prompt input. https://chatcn.dev/docs/components/prompt-input --}}
             <form data-agent-composer class="openstead-agent-composer">
                 <label class="sr-only" for="openstead-agent-question">Ask a deployment question</label>
                 <textarea id="openstead-agent-question" name="question" rows="2" maxlength="500"
@@ -63,14 +63,30 @@
                         </svg>
                         <span data-agent-provider-label>OpenRouter</span>
                     </button>
-                    <span class="openstead-agent-mode">Deployment review</span>
                     <button class="openstead-agent-send" type="submit" aria-label="Send question" disabled>
                         <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
                             <path d="M10 16V4M5 9l5-5 5 5" stroke-linecap="round" stroke-linejoin="round" />
                         </svg>
                     </button>
+                    <button type="button" class="openstead-agent-send" data-agent-stop aria-label="Stop waiting for reply" hidden>
+                        <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true"><rect x="4" y="4" width="8" height="8" rx="1.2" /></svg>
+                    </button>
                 </div>
             </form>
+            {{-- ChatCN Suggestions, card variant. https://chatcn.dev/docs/components/suggestions --}}
+            <div class="openstead-agent-suggestions" aria-label="Suggested actions">
+                @foreach ([
+                    'context' => ['Choose an app', 'Find a deployment to investigate', 'layers'],
+                    'diagnosis' => ['Diagnose a failure', 'See what caused the last failed deploy', 'activity'],
+                    'repair' => ['Review a fix', 'Inspect the proposed changes', 'file-content'],
+                    'logs' => ['Deployment logs', 'Open the original build output', 'file-content'],
+                ] as $action => [$label, $description, $icon])
+                    <button type="button" data-agent-action="{{ $action }}">
+                        <x-openstead-icon :name="$icon" class="size-4 shrink-0" />
+                        <span><strong>{{ $label }}</strong><small>{{ $description }}</small></span>
+                    </button>
+                @endforeach
+            </div>
             <p id="openstead-agent-note" class="openstead-agent-note" data-agent-status role="status">Loading workspace…</p>
         </div>
     </div>
