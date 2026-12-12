@@ -148,3 +148,116 @@ html[data-theme="custom"] {
 .openstead-flow-notice:empty {
     display: none;
 }
+
+.openstead-deploy {
+    width: min(100%, 58rem);
+    margin-inline: auto;
+    min-width: 0;
+}
+
+.openstead-deploy-title {
+    margin-block: 1rem 1.5rem;
+}
+
+.openstead-deploy-title h1 {
+    font-size: clamp(1.8rem, 5vw, 2.75rem);
+    line-height: 1.1;
+    letter-spacing: -0.04em;
+    margin-bottom: 0.5rem;
+}
+
+.openstead-deploy-stack {
+    display: grid;
+    gap: 0.625rem;
+    min-width: 0;
+}
+
+.openstead-deploy-step {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.875rem 1rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    min-height: 3.125rem;
+}
+
+.openstead-deploy-step > span {
+    font-family: var(--font-mono);
+    color: var(--openstead-flow-muted);
+    font-size: 0.75rem;
+}
+
+.openstead-deploy-step small {
+    margin-inline-start: auto;
+    color: var(--openstead-flow-muted);
+}
+
+.openstead-deploy-step[aria-disabled="true"] {
+    color: var(--openstead-flow-muted);
+    background: color-mix(in oklab, var(--openstead-flow-surface) 75%, transparent);
+}
+
+.openstead-deploy-step[aria-current="step"] {
+    border-color: color-mix(in oklab, var(--color-accent) 45%, var(--openstead-flow-stroke));
+}
+
+.openstead-deploy-body {
+    min-width: 0;
+    padding: clamp(0.875rem, 3vw, 1.25rem);
+}
+
+.openstead-deploy-body form {
+    min-width: 0;
+}
+
+.openstead-deploy-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    gap: 0.625rem;
+}
+
+.openstead-deploy-source,
+.openstead-deploy-drop {
+    border: 1px solid var(--openstead-flow-stroke);
+    border-radius: 0.625rem;
+    padding: 0.875rem;
+    display: flex;
+    gap: 0.75rem;
+    align-items: start;
+}
+
+.openstead-deploy-source:hover,
+.openstead-deploy-source:focus-visible,
+.openstead-deploy-drop[data-dragging] {
+    border-color: var(--color-accent);
+    background: color-mix(in oklab, var(--color-accent) 6%, var(--openstead-flow-surface));
+}
+
+.openstead-deploy-source strong,
+.openstead-deploy-source small,
+.openstead-deploy-drop small {
+    display: block;
+}
+
+.openstead-deploy-source strong {
+    font-size: 0.875rem;
+}
+
+.openstead-deploy-source small,
+.openstead-deploy-drop small {
+    margin-top: 0.25rem;
+    color: var(--openstead-flow-muted);
+    font-size: 0.8125rem;
+}
+
+.openstead-deploy-drop {
+    display: grid;
+    border-style: dashed;
+    justify-items: center;
+    padding: 1.5rem;
+}
+
+.openstead-deploy-drop[hidden] {
+    display: none;
+}

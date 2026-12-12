@@ -15,7 +15,6 @@
             'cron' => ['Cron job', 'Run a command on a recurring schedule.'],
         ],
     ];
-    $searchableResources = [];
     $kinds = array_merge(...array_values($groups));
     $requestedKind = request()->query('resource');
     $kind = is_string($requestedKind) && isset($kinds[$requestedKind])
@@ -46,87 +45,81 @@
         'worker' => 'worker',
         'cron' => 'time-back',
     ];
-    $applicationSources = [
-        ['Public Repository', 'Deploy a public Git repository.', 'repository', 'code'],
-        ['Private Repository (GitHub App)', 'Import a repository from your connected GitHub account.', 'github', 'sources'],
-        ['Docker Image', 'Deploy an existing container image.', 'image', 'container-image'],
-        ['Source Archive', 'Upload a ZIP with your application files.', 'archive', 'file-content'],
+    $sources = [
+        ['web', 'GitHub', 'Choose a repository and branch from a connected GitHub account.', 'github', 'sources'],
+        ['web', 'ZIP upload', 'Drop an archive containing your application source.', 'archive', 'file-content'],
+        ['web', 'Import from Vercel', 'Bring over a project and review its build settings.', 'vercel', 'code'],
+        ['web', 'Docker image', 'Deploy a prebuilt image from a container registry.', 'image', 'container-image'],
+        ['web', 'Dockerfile', 'Build from a repository using its Dockerfile.', 'dockerfile', 'container-image'],
+        ['postgres', 'PostgreSQL', 'Provision a managed PostgreSQL database.', null, 'database'],
+        ['mysql', 'MySQL', 'Provision a managed MySQL database.', null, 'database'],
     ];
+    $source = request()->query('source');
+    $selectedSource = collect($sources)->first(fn ($item) => $item[0] === $kind && $item[3] === $source);
+    $sourceLabel = $selectedSource[1] ?? ($kind ? $kinds[$kind][0] : '');
+    $steps = ['Deployment source', 'Configure source', $hasSource || !$kind ? 'Build configuration' : 'Database configuration', 'Deployment logs'];
+    $sourcePrompt = match ($source) {
+        'github', 'dockerfile' => 'Connect a GitHub repository',
+        'vercel' => 'Import a Vercel project',
+        'archive' => 'Upload application files',
+        'image' => 'Choose a container image',
+        'repository' => 'Enter a repository URL',
+        default => $steps[1],
+    };
 @endphp
 
-<div class="application-settings-form w-full">
-    <nav aria-label="Deployment navigation" class="mb-4 flex flex-wrap items-center gap-2 text-sm">
-        <a class="button" href="{{ route('project.index', $workspaceQuery + $projectQuery + ($projectQuery ? $environmentQuery : [])) }}" data-openstead-project-link>{{ $projectQuery ? 'Back to project' : 'Back to projects' }}</a>
-        @if ($kind)
-            <a class="button" href="{{ $deployments }}" data-openstead-resource-link>Choose a resource</a>
-        @endif
+<div class="openstead-deploy">
+    <nav aria-label="Deployment navigation">
+        <a class="openstead-flow-back" href="{{ route('project.index', $workspaceQuery + $projectQuery + ($projectQuery ? $environmentQuery : [])) }}" data-openstead-project-link><span aria-hidden="true">←</span> {{ $projectQuery ? 'Back to project' : 'Back to projects' }}</a>
     </nav>
+    <header class="openstead-deploy-title">
+        <h1>New deployment</h1>
+        <p class="openstead-flow-meta">Openstead Managed</p>
+    </header>
     @if (!$kind)
-        <div x-data="{ search: '', grid: true }" class="space-y-6">
-            <x-application.settings-section title="Choose a resource" flush>
-                <div class="flex flex-wrap items-center justify-between gap-3 p-4">
-                    <label class="relative block w-full sm:max-w-sm">
-                        <span class="sr-only">Search resources</span>
-                        <x-openstead-icon name="search" class="pointer-events-none absolute top-2.5 left-2.5 size-4 text-neutral-400" />
-                        <input x-model="search" type="search" class="input w-full pl-8!" placeholder="Search resources">
-                    </label>
-                    <div class="view-toggle hidden! sm:flex!">
-                        <button type="button" :class="{ 'is-selected': grid }" :aria-pressed="grid" @click="grid = true">Grid</button>
-                        <button type="button" :class="{ 'is-selected': !grid }" :aria-pressed="!grid" @click="grid = false">List</button>
+        <div class="openstead-deploy-stack" aria-label="Deployment steps">
+            <section class="openstead-flow-surface">
+                <h2 class="openstead-deploy-step" aria-current="step"><span>01</span> {{ $steps[0] }}</h2>
+                <div class="openstead-deploy-body space-y-4">
+                    <p class="openstead-flow-meta">Choose how to deploy your application or provision a database.</p>
+                    <div class="openstead-deploy-grid">
+                        @foreach ($sources as [$resource, $label, $description, $method, $icon])
+                            <a href="{{ $creationUrl($resource, $method) }}" class="openstead-deploy-source">
+                                <x-openstead-icon :name="$icon" class="size-5 shrink-0" />
+                                <span><strong>{{ $label }}</strong><small>{{ $description }}</small></span>
+                            </a>
+                        @endforeach
                     </div>
-                </div>
-            </x-application.settings-section>
-            @foreach ($groups as $label => $resources)
-                @php
-                    $items = [];
-                    foreach ($resources as $id => [$name, $description]) {
-                        if ($id === 'web') {
-                            foreach ($applicationSources as [$optionName, $optionDescription, $source, $icon]) {
-                                $items[] = [$id, $optionName, $optionDescription, $source, $icon];
-                            }
-                        } else {
-                            $items[] = [$id, $name, $description, null, $resourceIcons[$id]];
-                        }
-                    }
-                    $searchItems = array_map(fn ($item) => mb_strtolower($kinds[$item[0]][0].' '.$item[1].' '.$item[2]), $items);
-                    array_push($searchableResources, ...$searchItems);
-                @endphp
-                <div x-show="!search.trim() || @js($searchItems).some(text => text.includes(search.trim().toLowerCase()))">
-                    <x-application.settings-section :title="$label" flush>
-                        <div class="grid gap-3 p-4" :class="grid ? 'sm:grid-cols-2 xl:grid-cols-3' : 'grid-cols-1'">
-                            @foreach ($items as $index => [$id, $name, $description, $source, $icon])
-                                <a x-show="@js($searchItems[$index]).includes(search.trim().toLowerCase())"
-                                    class="flex items-start gap-3 rounded-lg border border-neutral-200 p-3 hover:border-coollabs dark:border-white/10"
-                                    href="{{ $creationUrl($id, $source) }}">
-                                    <x-openstead-icon :name="$icon" class="mt-0.5 size-4 shrink-0" />
-                                    <span>
-                                        <span class="block text-sm font-semibold">{{ $name }}</span>
-                                        <span class="mt-1 block text-sm text-neutral-500 dark:text-fg-dim">{{ $description }}</span>
-                                    </span>
+                    <details class="text-sm">
+                        <summary class="cursor-pointer font-medium">More deployment options</summary>
+                        <div class="openstead-deploy-grid mt-3">
+                            <a href="{{ $creationUrl('web', 'repository') }}" class="openstead-deploy-source">
+                                <x-openstead-icon name="code" class="size-5 shrink-0" />
+                                <span><strong>Public Git URL</strong><small>Deploy a public GitHub repository by URL.</small></span>
+                            </a>
+                            @foreach (['static', 'private', 'worker', 'cron', 'redis'] as $id)
+                                <a href="{{ $creationUrl($id) }}" class="openstead-deploy-source">
+                                    <x-openstead-icon :name="$resourceIcons[$id]" class="size-5 shrink-0" />
+                                    <span><strong>{{ $kinds[$id][0] }}</strong><small>{{ $kinds[$id][1] }}</small></span>
                                 </a>
                             @endforeach
                         </div>
-                    </x-application.settings-section>
+                    </details>
                 </div>
+            </section>
+            @foreach (array_slice($steps, 1, null, true) as $index => $step)
+                <div class="openstead-flow-surface openstead-deploy-step" aria-disabled="true"><span>0{{ $index + 1 }}</span> {{ $step }}</div>
             @endforeach
-            <p x-cloak x-show="search.trim() && !@js($searchableResources).some(text => text.includes(search.trim().toLowerCase()))"
-                role="status" class="px-4 text-sm text-neutral-500 dark:text-fg-dim">No resources match your search.</p>
         </div>
     @else
-        <section class="application-settings-section" data-openstead-managed data-resource-kind="{{ $kind }}" wire:ignore>
-            <div class="openstead-flow-header">
-                <div class="min-w-0">
-                    <h1 data-openstead-heading tabindex="-1">{{ $kind === 'web' ? 'New application' : 'New '.$kinds[$kind][0] }}</h1>
-                    <p class="openstead-flow-meta">Openstead Managed</p>
-                </div>
-                @if ($hasSource)
-                    <ol class="openstead-flow-steps" aria-label="Deployment setup">
-                        <li data-openstead-step="source" aria-current="step">Source</li>
-                        <li data-openstead-step="configuration">Configure</li>
-                    </ol>
-                @endif
-            </div>
-            <div class="application-settings-section-body">
+        <section class="openstead-deploy-stack" data-openstead-managed data-resource-kind="{{ $kind }}" wire:ignore aria-label="Deployment steps">
+            <a class="openstead-flow-surface openstead-deploy-step" href="{{ $deployments }}" data-openstead-resource-link>
+                <span>01</span> {{ $steps[0] }}
+                <small>{{ $sourceLabel }}</small>
+            </a>
+            <h2 class="openstead-flow-surface openstead-deploy-step" data-openstead-step="source" aria-current="step"><span>02</span> {{ $sourcePrompt }}</h2>
+            <div class="openstead-flow-surface openstead-deploy-body" data-openstead-form-shell>
+                <h2 data-openstead-heading tabindex="-1" class="mb-2 font-semibold">{{ $sourceLabel }}</h2>
                 <p data-openstead-managed-status role="status" class="openstead-flow-notice"></p>
                 <a data-openstead-existing-database class="button mt-3" hidden></a>
                 <button data-openstead-managed-retry type="button" class="button mt-3" hidden>Retry loading</button>
@@ -144,6 +137,10 @@
                                     <select class="input w-full" name="sourceType">
                                         <option value="github">Import from GitHub</option>
                                         <option value="repository">Public Git URL</option>
+                                        @if ($kind === 'web')
+                                            <option value="vercel">Vercel project</option>
+                                            <option value="dockerfile">Dockerfile from GitHub</option>
+                                        @endif
                                     @if (in_array($kind, ['web', 'static'], true))
                                         <option value="archive">Source archive</option>
                                     @endif
@@ -152,6 +149,25 @@
                                         @endif
                                     </select>
                                 </label>
+                                @if ($kind === 'web')
+                                    <div data-vercel-import hidden class="space-y-3">
+                                        <label class="block">Vercel access token
+                                            <input data-vercel-token class="input w-full" type="password" autocomplete="off" maxlength="512">
+                                        </label>
+                                        <label class="block">Vercel team ID <span class="openstead-flow-meta">Optional</span>
+                                            <input data-vercel-team class="input w-full" placeholder="team_…" maxlength="128">
+                                        </label>
+                                        <button type="button" class="button" data-vercel-fetch>Fetch projects</button>
+                                        <a href="https://vercel.com/account/tokens" target="_blank" rel="noopener noreferrer" class="openstead-flow-link text-sm">Get a Vercel token</a>
+                                        <p data-vercel-status class="openstead-flow-meta" role="status"></p>
+                                        <div data-vercel-results hidden class="space-y-2">
+                                            <label class="block">Vercel project <select data-vercel-project class="input w-full"></select></label>
+                                            <label class="flex items-center gap-2"><input data-vercel-env type="checkbox"> Import readable production environment variables</label>
+                                            <button type="button" class="button" data-vercel-select>Use project</button>
+                                            <button type="button" class="button" data-vercel-more hidden>More projects</button>
+                                        </div>
+                                    </div>
+                                @endif
                                 <div data-github-picker class="space-y-2">
                                     <p data-github-status role="status" class="text-sm text-neutral-500 dark:text-fg-dim"></p>
                                     <button type="button" class="button" data-github-connect hidden>Connect GitHub</button>
@@ -174,7 +190,11 @@
                                 <label class="block" data-repository hidden>Repository URL<input class="input w-full" name="repository" type="url"></label>
                                 <label class="block" data-repository hidden>Branch<input class="input w-full" name="branch" value="main"></label>
                                 @if (in_array($kind, ['web', 'static'], true))
-                                    <label class="block" hidden>Source ZIP<input class="input w-full" name="archive" type="file" accept=".zip" disabled></label>
+                                    <label class="openstead-deploy-drop" hidden data-openstead-drop>
+                                        <strong>Drop your application ZIP here</strong>
+                                        <small>Choose one archive up to 64 MiB.</small>
+                                        <input class="input w-full" name="archive" type="file" accept=".zip" disabled>
+                                    </label>
                                 @endif
                                 <label class="block" data-image hidden>Container image<input class="input w-full" name="image" placeholder="nginx:alpine"></label>
                             </fieldset>
@@ -261,6 +281,21 @@
                     </div>
                 </form>
             </div>
+            <div class="openstead-flow-surface openstead-deploy-step" data-openstead-step="configuration" aria-disabled="true"><span>03</span> {{ $steps[2] }}</div>
+            <div class="openstead-flow-surface openstead-deploy-step" data-openstead-step="logs" aria-disabled="true"><span>04</span> {{ $steps[3] }}</div>
+            <section data-openstead-deploy-output class="openstead-flow-surface openstead-deploy-body space-y-4" hidden aria-label="Deployment logs">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <p data-deployment-state role="status" class="openstead-release-state">Queued</p>
+                    <a data-openstead-release-link class="button">Open release</a>
+                    <a data-deployment-open class="button button-highlighted" target="_blank" rel="noopener noreferrer" hidden>Open app</a>
+                </div>
+                <dl data-deployment-metadata class="openstead-release-metadata"></dl>
+                <ol data-deployment-steps aria-label="Deployment stages" class="openstead-release-stages" hidden></ol>
+                <p data-deployment-detail class="openstead-release-detail"></p>
+                <div data-deployment-logs></div>
+                <p data-deployment-refresh-error role="status" class="text-sm text-error"></p>
+                <button data-deployment-retry type="button" class="button" hidden>Retry status</button>
+            </section>
         </section>
     @endif
 </div>

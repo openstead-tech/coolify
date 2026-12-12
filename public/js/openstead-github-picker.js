@@ -1,4 +1,4 @@
-export function githubPicker(root, { request, post, kind, onChange, onSelect, beforeConnect }) {
+export function githubPicker(root, { request, post, kind, onChange, onSelect, beforeConnect, preferredBranch, returnTo = () => `/onboarding?step=openstead-deploy&resource=${kind}` }) {
     const field = name => root.querySelector(`[data-github-${name}]`);
     const status = field("status");
     const connect = field("connect");
@@ -114,7 +114,8 @@ export function githubPicker(root, { request, post, kind, onChange, onSelect, be
         const signal = begin();
         const repo = selectedRepository();
         if (!append) {
-            branch.replaceChildren(...(repo?.defaultBranch ? [new Option(repo.defaultBranch, repo.defaultBranch)] : []));
+            const initial = repo && (preferredBranch?.() || repo.defaultBranch);
+            branch.replaceChildren(...(initial ? [new Option(initial, initial)] : []));
             moreBranches.hidden = true;
         }
         locked(repo ? "Loading branches…" : "");
@@ -127,8 +128,7 @@ export function githubPicker(root, { request, post, kind, onChange, onSelect, be
         for (const { name } of result.branches) {
             if (!existing.has(name)) branch.add(new Option(name, name));
         }
-        if (!append && [...branch.options].some(option => option.value === repo.defaultBranch))
-            branch.value = repo.defaultBranch;
+        if (!append) branch.value = preferredBranch?.() || repo.defaultBranch;
         branchPage = result.nextPage;
         moreBranches.hidden = !branchPage;
         locked(branch.options.length ? "" : "No branches found. Initialize the repository before deploying.");
@@ -138,7 +138,7 @@ export function githubPicker(root, { request, post, kind, onChange, onSelect, be
         connect.disabled = true;
         try {
             const { url } = await post(endpoint() + (identity ? "/install" : "/connect"), {
-                returnTo: `/onboarding?step=openstead-deploy&resource=${kind}`,
+                returnTo: returnTo(),
             });
             const redirect = new URL(url);
             if (redirect.origin !== "https://github.com" || redirect.username || redirect.password ||

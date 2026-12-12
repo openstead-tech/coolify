@@ -1,5 +1,6 @@
 import { newResourceURL, notify, servicePageURL } from "./openstead-ui.js?v=routes-1";
-import { githubPicker } from "./openstead-github-picker.js";
+import { githubPicker } from "./openstead-github-picker.js?v=deploy-flow-1";
+import { watchDeployment } from "./openstead-deployment-progress.js?v=observability-1";
 
 import { post, recordId, request } from "./openstead-api.js";
 
@@ -21,6 +22,9 @@ function install(root) {
     const configurationStep = root.querySelector("[data-openstead-configuration]");
     const sourceMarker = root.querySelector('[data-openstead-step="source"]');
     const configMarker = root.querySelector('[data-openstead-step="configuration"]');
+    const logMarker = root.querySelector('[data-openstead-step="logs"]');
+    const formShell = root.querySelector("[data-openstead-form-shell]");
+    const output = root.querySelector("[data-openstead-deploy-output]");
     const heading = root.querySelector("[data-openstead-heading]");
     const continueButton = root.querySelector("[data-openstead-continue]");
     const field = name => create.elements.namedItem(name);
@@ -37,6 +41,15 @@ function install(root) {
     let requestedWorkspace;
     let lastSuggestedName = "";
     const requestKeys = new Map();
+    let deploymentStarted = false;
+    let vercelProject;
+    let vercelCursor;
+    let vercelSourceRequest = 0;
+    const vercel = name => root.querySelector(`[data-vercel-${name}]`);
+    const usesGitHub = source => ["github", "dockerfile", "vercel"].includes(source);
+    const hasMatchingRepository = () => field("sourceType").value !== "vercel" || Boolean(vercelProject &&
+        github.selection?.fullName.toLowerCase() === vercelProject.repository.toLowerCase());
+    const archiveInput = field("archive");
     let uploadedArchive;
     const detectionPanel = root.querySelector("[data-build-detection]");
     const detectionStatus = root.querySelector("[data-build-detection-status]");
@@ -51,6 +64,11 @@ function install(root) {
     const placementKey = workspace => `openstead:github-placement:${workspace}:${kind}`;
     const github = githubRoot && githubPicker(githubRoot, {
         request, post, kind, onChange: preferences, onSelect: showConfiguration,
+        preferredBranch: () => field("sourceType").value === "vercel" ? vercelProject?.branch : null,
+        returnTo() {
+            const query = new URLSearchParams({ step: "openstead-deploy", resource: kind, source: field("sourceType").value });
+            return "/onboarding?" + query;
+        },
         beforeConnect(workspace) {
             sessionStorage.setItem(placementKey(workspace), JSON.stringify({
                 project: field("project").value, environment: field("environment").value,
@@ -80,6 +98,15 @@ function install(root) {
         link.href = url.href;
         link.textContent = project ? "Back to project" : "Back to projects";
     }
+    function setActiveStep(step) {
+        for (const [label, marker] of [["source", sourceMarker], ["configuration", configMarker], ["logs", logMarker]]) {
+            marker.removeAttribute("aria-current");
+            marker.setAttribute("aria-disabled", String(label === "logs" ? step !== "logs" : label === "configuration" && step === "source"));
+            if (label === step) marker.setAttribute("aria-current", "step");
+        }
+        if (step !== "logs") (step === "source" ? sourceMarker : configMarker).after(formShell);
+    }
+
     function preferences() {
         const newProject = field("project").value === "new";
         const project = overview?.projects.find(({ id }) => id === field("project").value);
@@ -94,11 +121,12 @@ function install(root) {
         if (overview?.selected) projectLink(overview.selected, project?.id, environment.value);
         const source = field("sourceType")?.value;
         if (hasSource) {
-            const method = field("buildMethod").value || detected?.buildMethod;
+            const method = source === "dockerfile" ? "dockerfile" : field("buildMethod").value || detected?.buildMethod;
+            if (vercel("import")) vercel("import").hidden = source !== "vercel";
             root.querySelectorAll("[data-docker-setting]").forEach(label => {
                 label.hidden = label.querySelector("input").disabled = source === "image" || method !== "dockerfile";
             });
-            githubRoot.hidden = source !== "github";
+            githubRoot.hidden = !usesGitHub(source) || (source === "vercel" && !vercelProject);
             root.querySelectorAll("[data-git-setting]").forEach(label => {
                 label.hidden = label.querySelector("input,select").disabled = source === "image";
             });
@@ -116,8 +144,8 @@ function install(root) {
                 archive.closest("label").hidden = archive.disabled;
             }
         }
-        if (source === "github" && github.selection) {
-            const repository = github.selection.fullName.split("/").at(-1);
+        if (usesGitHub(source) && github.selection && hasMatchingRepository()) {
+            const repository = source === "vercel" && vercelProject ? vercelProject.name : github.selection.fullName.split("/").at(-1);
             const suggested = repository.toLowerCase().replace(/[^a-z0-9-]+/g, "-")
                 .replace(/^-+|-+$/g, "").slice(0, 63);
             if (suggested !== lastSuggestedName && (!field("name").value || field("name").value === lastSuggestedName)) {
@@ -126,19 +154,20 @@ function install(root) {
             lastSuggestedName = suggested;
         }
         if (hasSource) {
-            continueButton.hidden = source === "github";
-            root.querySelector("[data-openstead-branch]").hidden = source !== "github";
+            continueButton.hidden = usesGitHub(source);
+            root.querySelector("[data-openstead-branch]").hidden = !usesGitHub(source);
         }
         draft.disabled = loading || detecting || rootRequired || !!capacity.existingDatabase || (!newProject && !environments.length)
-            || (source === "github" && !github.source);
+            || (usesGitHub(source) && (!github.source || !hasMatchingRepository()));
         const sourceAvailable = !hasSource || source === "image" || buildsAvailable;
         deploy.disabled = draft.disabled || !workerOnline || !sourceAvailable || !capacity.canDeploy;
         deploy.hidden = !workerOnline || !sourceAvailable || !capacity.canDeploy || !!capacity.existingDatabase;
         if (workerOnline) {
             const canSelectImage = hasSource && Array.from(field("sourceType").options).some(option => option.value === "image");
-            const sourceStatus = sourceAvailable ? "" : canSelectImage
-                ? "Source builds are unavailable. Save a draft, or choose a container image to deploy now."
-                : "Source builds are unavailable. You can save a draft and return to deploy it later.";
+            const sourceStatus = sourceAvailable ? "" : source === "archive"
+                ? "ZIP deployment requires private build storage. Choose a container image for an immediate deployment."
+                : canSelectImage ? "Source builds are unavailable. Save a draft, or choose a container image to deploy now."
+                    : "Source builds are unavailable. You can save a draft and return to deploy it later.";
             const capacityStatus = capacity.existingDatabase
                 ? "This workspace already has a free MySQL database. Open it to review or deploy it."
                 : capacity.detail;
@@ -152,8 +181,7 @@ function install(root) {
         sourceStep.hidden = !hasSource;
         configurationStep.hidden = hasSource;
         heading.textContent = firstHeading;
-        configMarker?.removeAttribute("aria-current");
-        sourceMarker?.setAttribute("aria-current", "step");
+        setActiveStep(hasSource ? "source" : "configuration");
     }
 
     function showConfiguration() {
@@ -162,17 +190,23 @@ function install(root) {
         for (const input of sourceStep.querySelectorAll("input")) {
             if (!input.disabled && !input.reportValidity()) return;
         }
-        if (method === "github" && !github.selection) return;
+        if (usesGitHub(method) && (!github.selection || !hasMatchingRepository())) {
+            if (method === "vercel" && vercelProject) vercel("status").textContent = "Select " + vercelProject.repository + " from GitHub.";
+            return;
+        }
+        if (method === "archive" && (!archiveInput.files[0]?.name.toLowerCase().endsWith(".zip") || archiveInput.files[0].size > 64 * 1024 ** 2)) {
+            notify("Choose one ZIP archive up to 64 MiB.", "danger");
+            return;
+        }
         const sourceLabel = root.querySelector("[data-openstead-source-label]");
-        sourceLabel.textContent = method === "github" ? github.selection.fullName
+        sourceLabel.textContent = usesGitHub(method) ? github.selection.fullName
             : method === "image" ? field("image").value
                 : method === "archive" ? field("archive").files[0].name : field("repository").value;
         root.querySelector("[data-openstead-selected-source]").hidden = false;
         configuring = true;
         sourceStep.hidden = true;
         configurationStep.hidden = false;
-        sourceMarker?.removeAttribute("aria-current");
-        configMarker?.setAttribute("aria-current", "step");
+        setActiveStep("configuration");
         heading.textContent = kind === "web" ? "Configure application" : firstHeading;
         heading.focus();
         preferences();
@@ -192,10 +226,10 @@ function install(root) {
 
     async function detectSource(selectedRoot) {
         const method = field("sourceType")?.value;
-        if (!configuring || !overview || !["github", "repository"].includes(method)) return;
-        const repository = method === "github" ? github.selection?.url : field("repository").value.trim();
+        if (!configuring || !overview || !(usesGitHub(method) || method === "repository")) return;
+        const repository = usesGitHub(method) ? github.selection?.url : field("repository").value.trim();
         if (!repository) return;
-        const branch = method === "github" ? github.source?.branch || github.selection.defaultBranch : field("branch").value.trim();
+        const branch = usesGitHub(method) ? github.source?.branch || github.selection.defaultBranch : field("branch").value.trim();
         const revision = ++detectionRequest;
         detected = undefined;
         detecting = true;
@@ -210,7 +244,7 @@ function install(root) {
         preferences();
         try {
             const result = await post(`/api/v1/workspaces/${overview.selected}/github/detect`, {
-                repository, branch, ...(method === "github" && { connectionId: github.connectionId }),
+                repository, branch, ...(usesGitHub(method) && { connectionId: github.connectionId }),
                 ...(selectedRoot !== undefined && { rootDirectory: selectedRoot }),
             });
             if (revision !== detectionRequest) return;
@@ -224,7 +258,7 @@ function install(root) {
                 return;
             }
             [detected] = result.applications;
-            field("rootDirectory").value = detected.rootDirectory;
+            if (method !== "vercel" || !field("rootDirectory").value) field("rootDirectory").value = detected.rootDirectory;
             detectionStatus.textContent = `${detected.framework} · ${detected.buildMethod === "dockerfile" ? "Dockerfile" : "Railpack"}`;
             const warnings = [...detected.warnings];
             if (detected.suggestedKind === "static" && kind === "web") {
@@ -288,7 +322,7 @@ function install(root) {
                 status.textContent = "This environment is unavailable for resource creation.";
                 return;
             }
-            options(field("project"), [...overview.projects, { id: "new", name: "Create a project" }], requestedProject);
+            options(field("project"), [...overview.projects, { id: "new", name: "Create a project" }], requestedProject || "new");
             field("environment").replaceChildren();
             for (const link of document.querySelectorAll("[data-openstead-resource-link]")) {
                 link.href = newResourceURL({ workspace: overview.selected, project: project?.id,
@@ -323,7 +357,7 @@ function install(root) {
             preferences();
             create.hidden = !!capacity.existingDatabase;
             root.querySelector("[data-openstead-workspace]").hidden = writable.length === 1 || !!requestedProject;
-            if (github) void github.load(overview.selected, overview.workspace.role);
+            if (github && usesGitHub(field("sourceType").value)) void github.load(overview.selected, overview.workspace.role);
         } catch (failure) {
             if (failure.status !== 401) {
                 status.textContent = "Deployment settings could not be loaded.";
@@ -348,7 +382,7 @@ function install(root) {
             loading = false;
             root.removeAttribute("aria-busy");
             create.inert = signIn.inert = false;
-            if (!create.hidden) preferences();
+            if (!create.hidden && !deploymentStarted) preferences();
         }
     }
 
@@ -368,8 +402,10 @@ function install(root) {
     });
     const variableRows = root.querySelector("[data-openstead-variables]");
     const addVariable = root.querySelector("[data-openstead-add-variable]");
-    addVariable?.addEventListener("click", () => {
+    function appendVariable(key = "", value = "") {
         const row = root.querySelector("[data-openstead-variable-template]").content.firstElementChild.cloneNode(true);
+        row.querySelector("[data-variable-key]").value = key;
+        row.querySelector("[data-variable-value]").value = value;
         variableRows.append(row);
         addVariable.disabled = variableRows.children.length >= 100;
         row.querySelector("[data-variable-remove]").addEventListener("click", () => {
@@ -377,8 +413,93 @@ function install(root) {
             addVariable.disabled = false;
             addVariable.focus();
         });
-        row.querySelector("[data-variable-key]").focus();
+        return row.querySelector("[data-variable-key]");
+    }
+    addVariable?.addEventListener("click", () => appendVariable().focus());
+
+    async function vercelRequest(path, data, action) {
+        const button = vercel(action);
+        if (!overview || button.disabled) return;
+        const token = vercel("token").value.trim();
+        if (!token) {
+            vercel("status").textContent = "Enter a Vercel access token.";
+            vercel("token").focus();
+            return;
+        }
+        const revision = ++vercelSourceRequest;
+        const workspace = overview.selected;
+        button.disabled = true;
+        vercel("status").textContent = "Reading Vercel project settings…";
+        try {
+            const result = await post(`/api/v1/workspaces/${workspace}/vercel-import${path}`, {
+                token, teamId: vercel("team").value.trim(), ...data,
+            });
+            if (revision === vercelSourceRequest && overview.selected === workspace) return result;
+        } catch (error) {
+            if (revision === vercelSourceRequest) vercel("status").textContent = error.message;
+        } finally {
+            button.disabled = false;
+        }
+    }
+
+    async function fetchVercelProjects(append = false) {
+        const result = await vercelRequest("", append ? { cursor: vercelCursor } : {}, append ? "more" : "fetch");
+        if (!result) return;
+        const projects = vercel("project");
+        if (!append) projects.replaceChildren();
+        for (const { id, name, repository } of result.projects) {
+            if (![...projects.options].some(option => option.value === id)) projects.add(new Option(`${name} · ${repository}`, id));
+        }
+        vercelCursor = result.next;
+        vercel("more").hidden = !vercelCursor;
+        vercel("select").disabled = !projects.options.length;
+        vercel("results").hidden = !projects.options.length && !vercelCursor;
+        vercel("status").textContent = projects.options.length ? "" : "No GitHub-linked projects on this page.";
+    }
+
+    vercel("fetch")?.addEventListener("click", () => void fetchVercelProjects());
+    vercel("more")?.addEventListener("click", () => void fetchVercelProjects(true));
+    vercel("select")?.addEventListener("click", async () => {
+        const project = vercel("project").value;
+        if (!project) return;
+        const result = await vercelRequest("/project", {
+            project, includeProductionVariables: vercel("env").checked,
+        }, "select");
+        if (!result) return;
+        vercelProject = result.project;
+        vercel("token").value = "";
+        field("rootDirectory").value = result.settings.rootDirectory ?? "";
+        field("buildCommand").value = result.settings.buildCommand ?? "";
+        variableRows.replaceChildren();
+        addVariable.disabled = false;
+        for (const { key, value } of result.variables) appendVariable(key, value);
+        if (result.variables.length) variableRows.closest("details").open = true;
+        const skipped = result.skippedVariables ? ` Add the ${result.skippedVariables} skipped variables manually.` : "";
+        vercel("status").textContent = `Select ${result.project.repository} from GitHub.` + skipped;
+        const filter = githubRoot.querySelector("[data-github-filter]");
+        filter.value = vercelProject.repository;
+        filter.dispatchEvent(new Event("input"));
+        preferences();
     });
+
+    if (archiveInput) {
+        const drop = archiveInput.closest("[data-openstead-drop]");
+        drop.addEventListener("dragover", event => {
+            event.preventDefault();
+            drop.dataset.dragging = "";
+        });
+        drop.addEventListener("dragleave", () => delete drop.dataset.dragging);
+        drop.addEventListener("drop", event => {
+            event.preventDefault();
+            delete drop.dataset.dragging;
+            const files = event.dataTransfer.files;
+            if (files.length !== 1 || !files[0].name.toLowerCase().endsWith(".zip")) {
+                notify("Choose one ZIP archive.", "danger");
+                return;
+            }
+            archiveInput.files = files;
+        });
+    }
     create.addEventListener("invalid", event => {
         const details = event.target.closest("details");
         if (details) details.open = true;
@@ -407,10 +528,22 @@ function install(root) {
         field("rootDirectory").addEventListener("change", () => void detectSource(field("rootDirectory").value.trim()));
         field("buildMethod").addEventListener("change", preferences);
     }
-    for (const name of ["project", "environment", "sourceType"]) field(name)?.addEventListener("change", preferences);
+    for (const name of ["project", "environment"]) field(name).addEventListener("change", preferences);
+    field("sourceType")?.addEventListener("change", () => {
+        vercelSourceRequest += 1;
+        if (vercelProject) {
+            vercelProject = undefined;
+            field("rootDirectory").value = "";
+            field("buildCommand").value = "";
+            variableRows.replaceChildren();
+            addVariable.disabled = false;
+        }
+        if (usesGitHub(field("sourceType").value) && overview) void github.load(overview.selected, overview.workspace.role);
+        preferences();
+    });
     create.addEventListener("submit", event => {
         event.preventDefault();
-        if (!configuring || loading || draft.disabled) return;
+        if (deploymentStarted || !configuring || loading || draft.disabled) return;
         const deployNow = event.submitter === deploy;
         if (deployNow && (!workerOnline || (hasSource && field("sourceType").value !== "image" && !buildsAvailable))) return;
         const form = Object.fromEntries(new FormData(create));
@@ -418,9 +551,9 @@ function install(root) {
             key: row.querySelector("[data-variable-key]").value,
             value: row.querySelector("[data-variable-value]").value,
         }));
-        if (form.sourceType === "github" && !github.source) return;
+        if (usesGitHub(form.sourceType) && (!github.source || !hasMatchingRepository())) return;
         const workspace = "/api/v1/workspaces/" + encodeURIComponent(overview.selected);
-        const githubSource = form.sourceType === "github" ? github.source : null;
+        const githubSource = usesGitHub(form.sourceType) ? github.source : null;
         draft.disabled = deploy.disabled = true;
 
         async function save(collection, payload) {
@@ -446,7 +579,7 @@ function install(root) {
             }
             if (form.publishDirectory?.trim()) configuration.publishDirectory = form.publishDirectory.trim();
             if (hasSource && form.sourceType !== "image") {
-                configuration.buildMethod = form.buildMethod || detected?.buildMethod || "railpack";
+                configuration.buildMethod = form.sourceType === "dockerfile" ? "dockerfile" : form.buildMethod || detected?.buildMethod || "railpack";
                 if (!configuration.port && detected?.port && ["web", "private"].includes(kind)) configuration.port = detected.port;
                 if (!configuration.publishDirectory && kind === "static" && detected?.suggestedKind === "static") {
                     configuration.publishDirectory = detected.publishDirectory;
@@ -477,7 +610,7 @@ function install(root) {
                 } else if (form.sourceType === "image") {
                     Object.assign(configuration, { sourceType: "image", image: form.image.trim(), buildMethod: "image" });
                 } else {
-                    const source = form.sourceType === "github" ? githubSource
+                    const source = usesGitHub(form.sourceType) ? githubSource
                         : { repository: form.repository.trim(), branch: form.branch.trim() || "main" };
                     Object.assign(configuration, { sourceType: "repository", ...source });
                 }
@@ -488,13 +621,23 @@ function install(root) {
             });
             variableRows?.replaceChildren();
             requestKeys.clear();
-            location.assign(servicePageURL(service.id, {
-                ...(deploymentId && { tab: "deployments" }),
-                ...(deploymentBlocked && { capacity: "full" }),
-                ...(deploymentId && { deployment: deploymentId }),
-            }));
+            if (!deploymentId) {
+                location.assign(servicePageURL(service.id, deploymentBlocked ? { capacity: "full" } : {}));
+                return;
+            }
+            deploymentStarted = true;
+            formShell.hidden = true;
+            setActiveStep("logs");
+            output.hidden = false;
+            const releaseURL = servicePageURL(service.id, { tab: "deployments", deployment: deploymentId });
+            root.querySelector("[data-openstead-release-link]").href = releaseURL;
+            output.setAttribute("tabindex", "-1");
+            output.focus();
+            history.replaceState(history.state, "", releaseURL);
+            watchDeployment(output, { workspaceId: overview.selected, serviceId: service.id, deploymentId, request });
         });
     });
+    setActiveStep(hasSource ? "source" : "configuration");
     void run(() => overviewFor(returnWorkspace));
 }
 
