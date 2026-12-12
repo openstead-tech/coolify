@@ -77,8 +77,8 @@
             <div class="openstead-agent-suggestions" aria-label="Suggested actions">
                 @foreach ([
                     'context' => ['Choose an app', 'Find a deployment to investigate', 'layers'],
-                    'diagnosis' => ['Diagnose a failure', 'See what caused the last failed deploy', 'activity'],
-                    'repair' => ['Review a fix', 'Inspect the proposed changes', 'file-content'],
+                    'diagnosis' => ['Diagnose a failure', 'See what caused the last failed deploy', 'graph'],
+                    'repair' => ['Review a fix', 'Inspect the proposed changes', 'code'],
                     'logs' => ['Deployment logs', 'Open the original build output', 'file-content'],
                 ] as $action => [$label, $description, $icon])
                     <button type="button" data-agent-action="{{ $action }}">
