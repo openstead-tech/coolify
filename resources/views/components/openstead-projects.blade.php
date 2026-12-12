@@ -4,7 +4,7 @@
 @endassets
 
 <section data-openstead-projects wire:ignore class="min-w-0 space-y-5" aria-labelledby="openstead-projects-title">
-    <header class="flex flex-wrap items-center justify-between gap-3">
+    <header class="openstead-flow-surface openstead-flow-header">
         @if ($dashboard)
             <h2 id="openstead-projects-title" class="text-lg font-semibold"><a href="{{ route('project.index') }}">Projects</a></h2>
         @else
@@ -16,7 +16,7 @@
                     :canvas-url="route('dashboard.canvas')" />
             </div>
             <div data-project-actions class="flex flex-wrap gap-2" hidden>
-                <a data-project-import class="button button-highlighted" hidden>Import repository</a>
+                <a data-project-import class="button" hidden>Import repository</a>
                 <button data-project-new type="button" aria-haspopup="dialog" class="button button-highlighted">New project</button>
             </div>
         </div>

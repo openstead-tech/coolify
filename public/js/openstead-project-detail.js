@@ -44,6 +44,7 @@ export function initializeProjectPage(page, scope) {
         const workspace = data.workspace.id;
         workspacePath = `/api/v1/workspaces/${workspace}`;
         projectsHref = urlFor('/projects', { workspace });
+        page.projectsHref = projectsHref;
         const projectParams = { workspace, project: project.id };
         const projectURL = extra => urlFor('/projects', { ...projectParams, ...extra });
         const newResource = environment => newResourceURL({ ...projectParams, environment });
@@ -81,7 +82,9 @@ export function initializeProjectPage(page, scope) {
         const typeLabels = new Map(data.catalog.serviceTypes.map(({ id, name }) => [id, name]));
         page.resources = (environment ? byEnvironment.get(environment.id) ?? unassigned : []).map(service => {
             const status = service.displayStatus || service.status || 'draft';
-            const statusLabel = status.replaceAll('_', ' ');
+            const live = ['live', 'ready'].includes(service.status);
+            const runtimeStatus = live ? 'running' : status.replaceAll('_', ' ');
+            const needsReview = ['failed', 'needs_attention', 'unhealthy', 'unavailable', 'degraded'].includes(status);
             return {
                 id: service.id,
                 name: service.name,
@@ -90,8 +93,10 @@ export function initializeProjectPage(page, scope) {
                     ? servicePageURL(service.id, { tab: 'domains' }) : '',
                 logo: resourceLogos[service.kind] ? '/svgs/resources/' + resourceLogos[service.kind] + '.svg' : '',
                 type: typeLabels.get(service.kind) ?? service.kind,
-                status: statusLabel,
-                tone: ['ready', 'live', 'running'].includes(status) ? 'bg-emerald-500'
+                status: runtimeStatus,
+                releaseHref: needsReview && recordId.test(service.deploymentId)
+                    ? servicePageURL(service.id, { tab: 'deployments', deployment: service.deploymentId }) : '',
+                tone: live || ['ready', 'live', 'running'].includes(status) ? 'bg-emerald-500'
                     : ['failed', 'unhealthy', 'unavailable'].includes(status) ? 'bg-red-500'
                         : ['needs_attention', 'suspended', 'deploying', 'building', 'queued'].includes(status)
                             ? 'bg-warning' : 'bg-neutral-400',

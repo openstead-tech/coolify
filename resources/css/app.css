@@ -7,6 +7,7 @@
 @import "./halftone.css";
 @import "./openstead-agent.css";
 @import "./openstead-logs.css";
+@import "./openstead-flow.css";
 
 @plugin 'tailwind-scrollbar';
 @plugin '@tailwindcss/typography';

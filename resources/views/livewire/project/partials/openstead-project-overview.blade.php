@@ -3,8 +3,11 @@
     @include('livewire.project.partials.openstead-project-settings', ['scope' => $scope])
 
     <div x-cloak x-show="ready && !editing" class="space-y-5">
-        <header class="flex flex-wrap items-start justify-between gap-3">
+        <header class="openstead-flow-surface openstead-flow-header">
             <div class="min-w-0">
+                <a :href="projectsHref" class="openstead-flow-back">
+                    <span aria-hidden="true">←</span> All projects
+                </a>
                 <div class="flex items-center gap-2">
                     <h1 class="min-w-0 truncate" x-text="project?.name"></h1>
                     <a x-show="projectSettingsHref" :href="projectSettingsHref" aria-label="Project settings"
@@ -20,7 +23,7 @@
             </a>
         </header>
 
-        <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="openstead-flow-surface openstead-flow-header">
             <div class="flex flex-wrap items-center gap-2">
                 <div x-show="environment" class="flex min-w-0 flex-wrap items-center gap-2">
                     <label x-show="environments.length > 1" class="openstead-project-select">
@@ -52,7 +55,7 @@
 
         <x-openstead-project-search x-show="resources.length" label="Search services" model="search" />
 
-        <div x-show="resources.length" class="overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-sm dark:border-white/10 dark:bg-panel">
+        <div x-show="resources.length" class="openstead-flow-surface overflow-hidden">
             <table class="w-full table-fixed text-left text-sm">
                 <caption class="sr-only">Services in the selected environment</caption>
                 <thead class="border-b border-neutral-200 bg-neutral-50 text-xs text-neutral-600 dark:border-white/10 dark:bg-white/5 dark:text-fg-dim">
@@ -88,6 +91,9 @@
                                     <span class="size-1.5 shrink-0 rounded-full" :class="service.tone" aria-hidden="true"></span>
                                     <span class="break-words capitalize" x-text="service.status"></span>
                                 </x-status-badge>
+                                <a x-show="service.releaseHref" :href="service.releaseHref || null"
+                                    :aria-label="'Review latest release for ' + service.name"
+                                    class="mt-1 block text-xs underline underline-offset-2">Review release</a>
                             </td>
                         </tr>
                     </template>

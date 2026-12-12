@@ -114,14 +114,20 @@
         </div>
     @else
         <section class="application-settings-section" data-openstead-managed data-resource-kind="{{ $kind }}" wire:ignore>
-            <div class="application-settings-section-header">
-                <div>
+            <div class="openstead-flow-header">
+                <div class="min-w-0">
                     <h1 data-openstead-heading tabindex="-1">{{ $kind === 'web' ? 'New application' : 'New '.$kinds[$kind][0] }}</h1>
-                    <p>Openstead Managed</p>
+                    <p class="openstead-flow-meta">Openstead Managed</p>
                 </div>
+                @if ($hasSource)
+                    <ol class="openstead-flow-steps" aria-label="Deployment setup">
+                        <li data-openstead-step="source" aria-current="step">Source</li>
+                        <li data-openstead-step="configuration">Configure</li>
+                    </ol>
+                @endif
             </div>
             <div class="application-settings-section-body">
-                <p data-openstead-managed-status role="status" class="text-sm"></p>
+                <p data-openstead-managed-status role="status" class="openstead-flow-notice"></p>
                 <a data-openstead-existing-database class="button mt-3" hidden></a>
                 <button data-openstead-managed-retry type="button" class="button mt-3" hidden>Retry loading</button>
                 <form data-openstead-managed-login class="mt-4 space-y-3" hidden>

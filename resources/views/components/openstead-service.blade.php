@@ -104,6 +104,21 @@
         <div data-resource-domain-content class="space-y-4"></div>
     </dialog>
 
+    <div data-resource-summary class="openstead-flow-surface" hidden>
+        <div class="openstead-flow-header">
+            <div class="min-w-0">
+                <a data-resource-summary-project class="openstead-flow-back"><span aria-hidden="true">←</span> <span data-resource-summary-project-name></span></a>
+                <h2 data-resource-summary-name class="break-words"></h2>
+                <p data-resource-summary-release class="openstead-flow-meta"></p>
+            </div>
+            <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+                <span data-resource-summary-state class="openstead-flow-status"></span>
+                <a data-resource-summary-app class="openstead-flow-link min-w-0 truncate" target="_blank" rel="noopener noreferrer" hidden></a>
+            </div>
+        </div>
+        <nav data-resource-summary-tabs class="openstead-flow-tabs" aria-label="Service overview"></nav>
+    </div>
+
     <div data-resource-layout class="application-settings-workspace mt-4 w-full min-w-0 max-w-none lg:mt-0" hidden>
         <section class="application-settings-section min-w-0" data-resource-panel-shell aria-labelledby="managed-resource-panel">
             <div class="application-settings-section-header">

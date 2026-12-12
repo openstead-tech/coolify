@@ -19,6 +19,8 @@ function install(root) {
     const retry = root.querySelector("[data-openstead-managed-retry]");
     const sourceStep = root.querySelector("[data-openstead-source]");
     const configurationStep = root.querySelector("[data-openstead-configuration]");
+    const sourceMarker = root.querySelector('[data-openstead-step="source"]');
+    const configMarker = root.querySelector('[data-openstead-step="configuration"]');
     const heading = root.querySelector("[data-openstead-heading]");
     const continueButton = root.querySelector("[data-openstead-continue]");
     const field = name => create.elements.namedItem(name);
@@ -133,7 +135,10 @@ function install(root) {
         deploy.disabled = draft.disabled || !workerOnline || !sourceAvailable || !capacity.canDeploy;
         deploy.hidden = !workerOnline || !sourceAvailable || !capacity.canDeploy || !!capacity.existingDatabase;
         if (workerOnline) {
-            const sourceStatus = sourceAvailable ? "" : "Repository and ZIP builds are unavailable. Choose Docker Image to deploy now.";
+            const canSelectImage = hasSource && Array.from(field("sourceType").options).some(option => option.value === "image");
+            const sourceStatus = sourceAvailable ? "" : canSelectImage
+                ? "Source builds are unavailable. Save a draft, or choose a container image to deploy now."
+                : "Source builds are unavailable. You can save a draft and return to deploy it later.";
             const capacityStatus = capacity.existingDatabase
                 ? "This workspace already has a free MySQL database. Open it to review or deploy it."
                 : capacity.detail;
@@ -147,6 +152,8 @@ function install(root) {
         sourceStep.hidden = !hasSource;
         configurationStep.hidden = hasSource;
         heading.textContent = firstHeading;
+        configMarker?.removeAttribute("aria-current");
+        sourceMarker?.setAttribute("aria-current", "step");
     }
 
     function showConfiguration() {
@@ -164,6 +171,8 @@ function install(root) {
         configuring = true;
         sourceStep.hidden = true;
         configurationStep.hidden = false;
+        sourceMarker?.removeAttribute("aria-current");
+        configMarker?.setAttribute("aria-current", "step");
         heading.textContent = kind === "web" ? "Configure application" : firstHeading;
         heading.focus();
         preferences();

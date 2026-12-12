@@ -1003,13 +1003,60 @@ function install(root) {
     function updateHeading() {
         select("name").textContent = service.name;
         breadcrumb.querySelector("[data-resource-crumb-name]").textContent = service.name;
-        const state = (service.displayStatus || service.status).replaceAll("_", " ");
+        const state = (service.status || "draft").replaceAll("_", " ");
         const statuses = { ready: "Running", live: "Running", suspended: "Stopped", failed: "Failed", draft: "Not deployed" };
         breadcrumb.querySelector("[data-resource-context]").textContent = statuses[state] || state[0].toUpperCase() + state.slice(1);
         document.title = service.name + " | Openstead";
         const color = ["ready", "live"].includes(state) ? "bg-emerald-500"
             : ["failed", "unavailable"].includes(state) ? "bg-red-500" : "bg-neutral-400";
         breadcrumb.querySelector("[data-resource-dot]").className = "size-1.5 rounded-full " + color;
+    }
+
+    function renderSummary(projectName, projectURL, appURL, tabs, active) {
+        const summaryLink = (label, url, className = "openstead-flow-link") => {
+            const item = createElement("a", label, className);
+            item.href = url;
+            return item;
+        };
+        select("summary-name").textContent = service.name;
+        select("summary-project").href = projectURL;
+        select("summary-project-name").textContent = projectName;
+        const state = service.status || "draft";
+        const labels = { live: "Running", ready: "Running", draft: "Not deployed", suspended: "Stopped", unknown: "Health unknown" };
+        select("summary-state").textContent = labels[state] ?? state.replaceAll("_", " ");
+        select("summary-state").dataset.running = String(state === "live" || state === "ready");
+        const liveRelease = service.liveDeploymentId;
+        const release = select("summary-release");
+        release.textContent = "";
+        if (recordId.test(liveRelease)) {
+            const label = "Active release " + (service.deployedCommitSha || liveRelease).slice(0, 8);
+            release.append(summaryLink(label, href("deployments", { deployment: liveRelease })));
+        } else {
+            release.textContent = "No active release";
+        }
+        const latest = service.deploymentId;
+        if (latest !== liveRelease && recordId.test(latest)) {
+            const failure = service.displayStatus === "failed";
+            release.append(summaryLink(failure ? "Review failed deployment" : "Latest deployment",
+                href("deployments", { deployment: latest })));
+        }
+        const app = select("summary-app");
+        app.hidden = !appURL || !website.has(service.kind) || !recordId.test(liveRelease);
+        if (!app.hidden) {
+            app.href = appURL;
+            app.textContent = new URL(appURL).hostname;
+        }
+        const overviewTabs = [["general", "Overview"], ["deployments", "Deployments"], ["logs", "Runtime logs"],
+            ["environment", "Variables"], ["domains", "Domains"]];
+        const tabList = select("summary-tabs");
+        tabList.replaceChildren();
+        for (const [key, label] of overviewTabs) {
+            if (!tabs.has(key)) continue;
+            const item = summaryLink(label, href(key), "openstead-flow-tab");
+            if (key === active) item.setAttribute("aria-current", "page");
+            tabList.append(item);
+        }
+        select("summary").hidden = false;
     }
 
     function renderNavigation(tabs, active) {
@@ -1126,6 +1173,7 @@ function install(root) {
                 tabs.set("terminal", ["Terminal", terminal]);
             const requested = query.get("tab") === "compute" ? "usage" : query.get("tab");
             const active = tabs.has(requested) ? requested : releaseId ? "deployments" : "general";
+            renderSummary(project?.name ?? "All projects", projectBreadcrumb.href, appURL, tabs, active);
             renderNavigation(tabs, active);
             select("layout").hidden = false;
             status.textContent = "";

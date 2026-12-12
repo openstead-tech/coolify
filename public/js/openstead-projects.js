@@ -1,7 +1,7 @@
 import { newResourceURL, notify, servicePageURL } from "./openstead-ui.js?v=routes-1";
 import { post, recordId, request } from "./openstead-api.js";
 
-const cardClass = "group flex min-h-24 min-w-0 flex-col justify-between gap-3 rounded-xl border border-neutral-200 bg-white p-4 shadow-sm transition-colors hover:border-accent focus-visible:outline-2 focus-visible:outline-accent dark:border-white/10 dark:bg-panel dark:hover:border-accent";
+const cardClass = "group flex min-h-24 min-w-0 flex-col justify-between gap-3 openstead-flow-surface openstead-flow-card p-4";
 const attentionStates = new Set(["failed", "suspended", "needs_attention", "unavailable", "unhealthy", "degraded"]);
 const serviceStatus = service => service.displayStatus || service.status || "draft";
 const serviceCount = count => count + (count === 1 ? " service" : " services");
@@ -82,6 +82,10 @@ function install(root) {
             const meta = element("div", "", "flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-neutral-500 dark:text-fg-dim");
             meta.append(element("span", serviceCount(services.length)));
             const attention = services.filter(service => attentionStates.has(serviceStatus(service))).length;
+            const running = services.filter(service => ["live", "ready"].includes(service.status)).length;
+            if (running) meta.append(element("span", running + " running", "openstead-flow-status"));
+            const environmentCount = project.environments?.length ?? 0;
+            if (environmentCount) meta.append(element("span", environmentCount + (environmentCount === 1 ? " environment" : " environments")));
             if (attention) meta.append(element("span", attention === 1 ? "1 needs attention" : attention + " need attention", "font-medium text-amber-700 dark:text-amber-300"));
             card.append(heading);
             if (query && !matchesProject) {

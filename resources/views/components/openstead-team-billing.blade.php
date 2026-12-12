@@ -21,7 +21,7 @@
             <div class="grid gap-4 sm:grid-cols-2">
                 @foreach (['hobby' => 'Hobby', 'pro' => 'Pro'] as $id => $name)
                     <article data-billing-plan="{{ $id }}"
-                        class="min-w-0 rounded-[10px] border border-neutral-200 bg-neutral-50 p-4 dark:border-white/[0.08] dark:bg-white/[0.05]">
+                        class="openstead-flow-surface min-w-0 p-4">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <h4 class="text-sm font-semibold">{{ $name }}</h4>
                             <x-status-badge label="Current plan" type="success" data-billing-current hidden />
