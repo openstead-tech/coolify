@@ -121,7 +121,9 @@ function install(root) {
         if (overview?.selected) projectLink(overview.selected, project?.id, environment.value);
         const source = field("sourceType")?.value;
         if (hasSource) {
-            const method = source === "dockerfile" ? "dockerfile" : field("buildMethod").value || detected?.buildMethod;
+            const builder = field("buildMethod");
+            if (source === "dockerfile") builder.value = "dockerfile";
+            const method = builder.value || detected?.buildMethod;
             if (vercel("import")) vercel("import").hidden = source !== "vercel";
             root.querySelectorAll("[data-docker-setting]").forEach(label => {
                 label.hidden = label.querySelector("input").disabled = source === "image" || method !== "dockerfile";
@@ -130,6 +132,7 @@ function install(root) {
             root.querySelectorAll("[data-git-setting]").forEach(label => {
                 label.hidden = label.querySelector("input,select").disabled = source === "image";
             });
+            field("buildMethod").disabled = source === "image" || source === "dockerfile";
             if (kind === "cron") field("startCommand").required = source !== "image";
             root.querySelectorAll("[data-repository]").forEach(node => { node.hidden = source !== "repository"; });
             root.querySelector("[data-image]").hidden = source !== "image";
@@ -165,7 +168,7 @@ function install(root) {
         if (workerOnline) {
             const canSelectImage = hasSource && Array.from(field("sourceType").options).some(option => option.value === "image");
             const sourceStatus = sourceAvailable ? "" : source === "archive"
-                ? "ZIP deployment requires private build storage. Choose a container image for an immediate deployment."
+                ? "ZIP deployment requires private build storage." + (canSelectImage ? " Choose a container image to deploy now." : "")
                 : canSelectImage ? "Source builds are unavailable. Save a draft, or choose a container image to deploy now."
                     : "Source builds are unavailable. You can save a draft and return to deploy it later.";
             const capacityStatus = capacity.existingDatabase
@@ -229,7 +232,9 @@ function install(root) {
         if (!configuring || !overview || !(usesGitHub(method) || method === "repository")) return;
         const repository = usesGitHub(method) ? github.selection?.url : field("repository").value.trim();
         if (!repository) return;
-        const branch = usesGitHub(method) ? github.source?.branch || github.selection.defaultBranch : field("branch").value.trim();
+        const branch = usesGitHub(method)
+            ? github.source?.branch || (method === "vercel" && vercelProject?.branch) || github.selection.defaultBranch
+            : field("branch").value.trim();
         const revision = ++detectionRequest;
         detected = undefined;
         detecting = true;
@@ -258,7 +263,7 @@ function install(root) {
                 return;
             }
             [detected] = result.applications;
-            if (method !== "vercel" || !field("rootDirectory").value) field("rootDirectory").value = detected.rootDirectory;
+            if (method !== "vercel" || !field("rootDirectory").value || selectedRoot !== undefined) field("rootDirectory").value = detected.rootDirectory;
             detectionStatus.textContent = `${detected.framework} · ${detected.buildMethod === "dockerfile" ? "Dockerfile" : "Railpack"}`;
             const warnings = [...detected.warnings];
             if (detected.suggestedKind === "static" && kind === "web") {
@@ -531,6 +536,7 @@ function install(root) {
     for (const name of ["project", "environment"]) field(name).addEventListener("change", preferences);
     field("sourceType")?.addEventListener("change", () => {
         vercelSourceRequest += 1;
+        if (field("sourceType").value !== "dockerfile" && field("buildMethod").disabled) field("buildMethod").value = "";
         if (vercelProject) {
             vercelProject = undefined;
             field("rootDirectory").value = "";
